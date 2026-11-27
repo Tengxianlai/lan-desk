@@ -4,10 +4,16 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos_trial:
+        description: Build the Apple silicon display handoff trial app
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   desktop-ui:
+    if: ${{ !inputs.macos_trial }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -21,6 +27,7 @@ jobs:
       - run: npm run -w apps/oink test
       - run: npm run -w apps/oink build
   native-build:
+    if: ${{ !inputs.macos_trial }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,3 +58,36 @@ jobs:
       - run: 'cargo test --locked -p oink-network --lib discovery::'
       - run: cargo test --locked -p oink-agent --lib display_requests_use_the_paired_link_and_require_matching_local_settings
       - run: cargo test --locked -p oink-agent --test link_scenarios file_transfer_interrupted_by_link_drop_completes_after_reconnect
+  macos-display-trial:
+    if: ${{ inputs.macos_trial }}
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      MACOSX_DEPLOYMENT_TARGET: '14.2'
+      OINK_RELEASE_BUILD: '307900'
+      OINK_RELEASE_VERSION: '0.3.7'
+      LANDESK_MACOS_UI_ID: io.github.tengxianlai.landesk.ui
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: '1.99.0'
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.14.1'
+          cache: npm
+      - run: npm install --global npm@11.11.0
+      - run: npm ci
+      - run: npm run -w apps/oink build
+      - run: cargo build --locked -p oink-ui --features custom-protocol -p oink-agent -p oink-crash
+      - run: python3 packaging/macos/trial.py --binaries target/debug --output "$RUNNER_TEMP/landesk-trial"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: LAN-Desk-display-trial-macos-arm64
+          path: |
+            ${{ runner.temp }}/landesk-trial/*.zip
+            ${{ runner.temp }}/landesk-trial/SHA256SUMS
+          if-no-files-found: error
