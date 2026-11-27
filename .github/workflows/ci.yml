@@ -60,7 +60,7 @@ jobs:
       - run: cargo build --locked -p oink-ui --features custom-protocol -p oink-agent -p oink-crash
       - run: cargo test --locked -p oink-protocol
       - run: 'cargo test --locked -p oink-network --lib discovery::'
-      - run: cargo test --locked -p oink-agent --lib display_requests_use_the_paired_link_and_require_matching_local_settings
+      - run: cargo test --locked -p oink-agent --lib display_handoff
       - run: cargo test --locked -p oink-agent --test link_scenarios file_transfer_interrupted_by_link_drop_completes_after_reconnect
   macos-display-trial:
     if: ${{ inputs.macos_trial }}

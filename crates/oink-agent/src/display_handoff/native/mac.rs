@@ -40,22 +40,22 @@ fn autodetect() -> Option<String> {
         Duration::from_secs(2),
     )
     .ok()?;
-    let ids: Vec<_> = list
-        .lines()
-        .filter_map(|line| {
-            let (field, value) = line.split_once(':')?;
-            field
-                .trim()
-                .eq_ignore_ascii_case("System UUID")
-                .then_some(value.trim())
-                .and_then(parse_uuid)
-        })
-        .collect();
-    if let [id] = ids.as_slice() {
-        Some((*id).to_owned())
-    } else {
-        None
-    }
+    single_display_uuid(&list).map(str::to_owned)
+}
+
+fn single_display_uuid(list: &str) -> Option<&str> {
+    let mut ids = list.lines().filter_map(|line| {
+        let (field, value) = line.split_once(':')?;
+        field
+            .trim()
+            .trim_start_matches('-')
+            .trim_start()
+            .eq_ignore_ascii_case("System UUID")
+            .then_some(value.trim())
+            .and_then(parse_uuid)
+    });
+    let id = ids.next()?;
+    ids.next().is_none().then_some(id)
 }
 
 fn read(uuid: &str) -> Option<u8> {
@@ -139,4 +139,21 @@ pub(super) fn select_windows(config: &Config) -> Result<(), Failure> {
     )
     .map(|_| ())
     .map_err(|_| Failure::MonitorUnavailable)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::single_display_uuid;
+
+    #[test]
+    fn display_handoff_reads_one_system_uuid_from_m1ddc() {
+        let output = "[1] Shared monitor\n - System UUID:   AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE\n \
+                      - EDID UUID:     11111111-2222-3333-4444-555555555555\n";
+        assert_eq!(single_display_uuid(output), Some("AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"));
+
+        let two_displays = format!(
+            "{output}[2] Other monitor\n - System UUID:   12345678-1234-1234-1234-123456789ABC\n"
+        );
+        assert_eq!(single_display_uuid(&two_displays), None);
+    }
 }
