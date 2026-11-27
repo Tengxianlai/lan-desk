@@ -8,6 +8,32 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 IDENTITY = json.loads((ROOT / 'packaging/identity.json').read_text())
 CORE_VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)')
+MACOS_RELEASE_TEAM = 'LANDESK_MACOS_TEAM_ID'
+
+
+def macos_release_identity(team=None):
+    """Select the LAN Desk bundle namespace for a release signed by its team."""
+    if team is None:
+        return IDENTITY
+    if not re.fullmatch(r'[A-Z0-9]{10}', team):
+        raise ValueError('Mac signing Team ID must be ten uppercase letters or digits')
+    bundle = 'io.github.tengxianlai.landesk'
+    return {
+        **IDENTITY,
+        'name': 'LAN Desk',
+        'bundle_id': bundle,
+        'macos': {
+            **IDENTITY['macos'],
+            'app': 'LAN Desk.app',
+            'ui_id': bundle + '.ui',
+            'agent_id': bundle + '.agent',
+            'file_provider_id': bundle + '.fileprovider',
+            'file_provider_name': 'LAN Desk File Provider',
+            'app_group_suffix': bundle + '.files',
+            'file_provider_domain': 'landesk-files',
+            'team_id': team,
+        },
+    }
 
 
 def encode_build(version, sequence):

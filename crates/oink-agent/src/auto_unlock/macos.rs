@@ -164,9 +164,10 @@ fn require_backend() -> Result<()> {
     // The manager historically shared the backend's signing identifier; the
     // packaging rule now gives it a distinct identity. A trusted-application
     // ACL compares designated requirements, not just executable paths.
-    let requirement = string(
-        r#"anchor apple generic and identifier "com.hachiwii.oink" and certificate leaf[subject.OU] = "893V37X2CW""#,
-    )?;
+    use oink_foundation::macos_product::{BUNDLE_ID, TEAM_ID};
+    let requirement = string(&format!(
+        r#"anchor apple generic and identifier "{BUNDLE_ID}" and certificate leaf[subject.OU] = "{TEAM_ID}""#,
+    ))?;
     let mut me = ptr::null();
     let mut req = ptr::null();
     // SAFETY: initialized out-pointers, owned Copy/Create results released even
@@ -237,7 +238,7 @@ fn backend_access() -> Result<Owned> {
     Ok(access)
 }
 fn query(extra: &[(Cf, Cf)], adding: bool, keychain: &Owned) -> Result<Owned> {
-    let service = string("com.hachiwii.oink.auto-unlock")?;
+    let service = string(&format!("{}.auto-unlock", oink_foundation::macos_product::BUNDLE_ID))?;
     let account = string("local-console-password")?;
     let search = array(&[keychain.0])?;
     // Classic Keychain is the sole store, not a fallback. On macOS 26.6.2 the

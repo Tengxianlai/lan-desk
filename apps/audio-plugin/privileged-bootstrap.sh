@@ -5,6 +5,13 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 unset BASH_ENV ENV CDPATH
 umask 077
 [[ $EUID == 0 && $# == 4 ]] || exit 2
+app_id="${OINK_MIC_APP_ID:-com.hachiwii.oink}"
+team="${OINK_MIC_TEAM:-893V37X2CW}"
+case "$app_id" in
+  com.hachiwii.oink) [[ "$team" == 893V37X2CW ]] || exit 2 ;;
+  io.github.tengxianlai.landesk) [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || exit 2 ;;
+  *) exit 2 ;;
+esac
 source_app="$1"
 action="$2"
 expected_sha="$3"
@@ -37,16 +44,17 @@ trap '/bin/rm -rf "$stage"' EXIT
 # blocks. Fall back on volumes that do not support clonefile.
 /bin/cp -cR "$source_app" "$stage/Oink.app" 2>/dev/null || /usr/bin/ditto "$source_app" "$stage/Oink.app"
 app="$stage/Oink.app"
-requirement='=identifier "com.hachiwii.oink" and anchor apple generic and certificate leaf[subject.OU] = "893V37X2CW"'
+requirement="=identifier \"$app_id\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\""
 /usr/bin/codesign --verify --deep --strict -R "$requirement" "$app"
 [[ ! -L "$app/Contents" && ! -L "$app/Contents/Resources" ]] || exit 2
 payload="$app/Contents/Resources/AudioPlugin"
 [[ -d "$payload" && ! -L "$payload" && -f "$payload/install.sh" && ! -L "$payload/install.sh" ]] || exit 2
 [[ -d "$payload/OinkMicrophone.driver" && ! -L "$payload/OinkMicrophone.driver" ]] || exit 2
-/usr/bin/codesign --verify --strict -R '=identifier "com.hachiwii.oink.microphone.driver" and anchor apple generic and certificate leaf[subject.OU] = "893V37X2CW"' "$payload/OinkMicrophone.driver"
+/usr/bin/codesign --verify --strict -R "=identifier \"$app_id.microphone.driver\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\"" "$payload/OinkMicrophone.driver"
 app_sha="$(/usr/bin/plutil -extract source_tree_sha256 raw -o - "$app/Contents/Resources/oink-build.json")"
 plugin_sha="$(/usr/libexec/PlistBuddy -c 'Print :OinkGitSHA' "$payload/OinkMicrophone.driver/Contents/Info.plist")"
 [[ "$app_sha" == "$plugin_sha" && "$app_sha" == "$expected_sha" ]] || { echo 'Bundled plugin revision differs from application' >&2; exit 2; }
 # This marker authorizes the product path, which has no repository/test harness.
 # It is not a security boundary: the OS dialog and verified root snapshot are.
-OINK_MIC_INSTALL_VERIFIED=1 /bin/bash "$payload/install.sh" "$action" "$payload/OinkMicrophone.driver"
+OINK_MIC_INSTALL_VERIFIED=1 OINK_MIC_APP_ID="$app_id" OINK_MIC_TEAM="$team" \
+  /bin/bash "$payload/install.sh" "$action" "$payload/OinkMicrophone.driver"

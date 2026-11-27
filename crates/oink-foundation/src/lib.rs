@@ -17,6 +17,7 @@ pub mod id;
 pub mod input;
 pub mod input_transform;
 pub mod logging;
+pub mod macos_product;
 pub mod panel_policy;
 pub mod paths;
 pub mod process;

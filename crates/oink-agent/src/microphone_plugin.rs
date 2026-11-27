@@ -199,13 +199,17 @@ mod macos {
         time::{Duration, Instant},
     };
 
-    const DESTINATION: &str = "/Library/Audio/Plug-Ins/HAL/OinkMicrophone.driver";
-    // Only installation migration recognizes this old identity; audio routing uses Oink UIDs only.
+    use oink_foundation::macos_product::{BUNDLE_ID, IS_LAN_DESK, TEAM_ID};
+
+    const DESTINATION: &str = if IS_LAN_DESK {
+        "/Library/Audio/Plug-Ins/HAL/LANDeskMicrophone.driver"
+    } else {
+        "/Library/Audio/Plug-Ins/HAL/OinkMicrophone.driver"
+    };
     const LEGACY_DESTINATION: &str = "/Library/Audio/Plug-Ins/HAL/AcrossMicrophone.driver";
     const LEGACY_PLUGIN_REQUIREMENT: &str = "=identifier \"com.across.microphone.driver\" and anchor apple generic and certificate leaf[subject.OU] = \"893V37X2CW\"";
-    const REQUIREMENT: &str =
-        "=identifier \"com.hachiwii.oink\" and anchor apple generic and certificate leaf[subject.OU] = \"893V37X2CW\"";
-    const PLUGIN_REQUIREMENT: &str = "=identifier \"com.hachiwii.oink.microphone.driver\" and anchor apple generic and certificate leaf[subject.OU] = \"893V37X2CW\"";
+    const REQUIREMENT: &str = env!("OINK_MIC_HOST_REQUIREMENT");
+    const PLUGIN_REQUIREMENT: &str = env!("OINK_MIC_PLUGIN_REQUIREMENT");
     const BOOTSTRAP: &str = include_str!("../../../apps/audio-plugin/privileged-bootstrap.sh");
     const AUTHORIZATION_SCRIPT: &str = "on run argv\n do shell script (item 1 of argv) with administrator privileges with prompt \"Oink needs administrator authorization to install or remove its virtual microphone. System audio and calls will briefly stop.\"\nend run";
     static OPERATION: AtomicU8 = AtomicU8::new(0);
@@ -364,7 +368,7 @@ mod macos {
         state.bundled_version = Some(plist(&bundled, "CFBundleShortVersionString")?);
         state.bundled_git_sha = Some(plist(&bundled, "OinkGitSHA")?);
         state.bundled_plugin_version = Some(plist(&bundled, "OinkPluginVersion")?);
-        inspect_installation(state, Path::new(DESTINATION), Path::new(LEGACY_DESTINATION), verify)
+        inspect_installation(state, Path::new(DESTINATION), legacy_destination(), verify)
     }
     fn inspect_devices(state: &mut MicrophonePluginStatus) -> Result<(), InspectionError> {
         let devices = oink_audio::microphone::macos::plugin_status().map_err(InspectionError::query)?;
@@ -376,16 +380,20 @@ mod macos {
         state.feed_plugin_version = devices.feed_plugin_version;
         Ok(())
     }
+    fn legacy_destination() -> Option<&'static Path> {
+        (!IS_LAN_DESK).then(|| Path::new(LEGACY_DESTINATION))
+    }
+
     fn inspect_installation(
         state: &mut MicrophonePluginStatus,
         destination: &Path,
-        legacy: &Path,
+        legacy: Option<&Path>,
         verify_bundle: impl Fn(&Path, &str, bool) -> Result<(), String>,
     ) -> Result<(), InspectionError> {
-        let legacy_present = legacy.exists();
+        let legacy = legacy.filter(|path| path.exists());
         let (installed_bundle, old_identity) = if destination.exists() {
             (destination, false)
-        } else if legacy_present {
+        } else if let Some(legacy) = legacy {
             (legacy, true)
         } else {
             state.state = MicrophonePluginState::NotInstalled;
@@ -417,7 +425,7 @@ mod macos {
         .ok();
         // Even a matching new driver needs reinstall if the old bundle remains:
         // otherwise HAL can expose two devices with the same display name.
-        state.state = if legacy_present {
+        state.state = if legacy.is_some() {
             MicrophonePluginState::VersionMismatch
         } else {
             classify(state.input_loaded && state.feed_loaded, same_driver(state))
@@ -450,7 +458,9 @@ mod macos {
         };
         // No caller-controlled command, path, version, flags or shell fragments.
         Ok(format!(
-            "/usr/bin/env -i /bin/bash --noprofile --norc -c {} -- {} {action} {} {}",
+            "/usr/bin/env -i OINK_MIC_APP_ID={} OINK_MIC_TEAM={} /bin/bash --noprofile --norc -c {} -- {} {action} {} {}",
+            quote(BUNDLE_ID),
+            quote(TEAM_ID),
             quote(BOOTSTRAP),
             quote(path),
             quote(expected_sha),
@@ -528,7 +538,7 @@ mod macos {
         let mut state = MicrophonePluginStatus::default();
         inspect_files(app, &mut state)?;
         let files_absent = state.state == MicrophonePluginState::NotInstalled;
-        let legacy_present = Path::new(LEGACY_DESTINATION).exists();
+        let legacy_present = legacy_destination().is_some_and(Path::exists);
         wait_for_devices(
             action,
             files_absent,
@@ -605,11 +615,13 @@ mod macos {
     // independently of runtime data, receipts, version metadata or loaded HAL UIDs.
     fn owned_installation_present(
         destination: &Path,
-        legacy: &Path,
+        legacy: Option<&Path>,
         verify_bundle: impl Fn(&Path, &str, bool) -> Result<(), String>,
     ) -> Result<bool, InspectionError> {
         let mut present = false;
-        for (path, requirement) in [(destination, PLUGIN_REQUIREMENT), (legacy, LEGACY_PLUGIN_REQUIREMENT)] {
+        let bundles = std::iter::once((destination, PLUGIN_REQUIREMENT))
+            .chain(legacy.map(|path| (path, LEGACY_PLUGIN_REQUIREMENT)));
+        for (path, requirement) in bundles {
             match std::fs::symlink_metadata(path) {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(InspectionError::query(error.to_string())),
@@ -639,7 +651,7 @@ mod macos {
             }
         }
         let _reset = Reset;
-        if !owned_installation_present(Path::new(DESTINATION), Path::new(LEGACY_DESTINATION), verify)? {
+        if !owned_installation_present(Path::new(DESTINATION), legacy_destination(), verify)? {
             return Ok(());
         }
         let expected_sha = preflight(app)?;
@@ -709,7 +721,7 @@ mod macos {
             // Other vendors do not trigger authorization or require inspection.
             std::fs::create_dir(temp.path().join("OtherVendor.driver")).unwrap();
             assert!(
-                !owned_installation_present(&current, &legacy, |_, _, _| panic!(
+                !owned_installation_present(&current, Some(&legacy), |_, _, _| panic!(
                     "absent bundles must not be verified"
                 ))
                 .unwrap()
@@ -718,7 +730,7 @@ mod macos {
                 // No receipt, app data, or version plist is needed (old installs).
                 std::fs::create_dir(path).unwrap();
                 assert!(
-                    owned_installation_present(&current, &legacy, |path, requirement, deep| {
+                    owned_installation_present(&current, Some(&legacy), |path, requirement, deep| {
                         assert!(!deep);
                         assert_eq!(
                             requirement,
@@ -733,13 +745,18 @@ mod macos {
                     .unwrap()
                 );
             }
-            let error = owned_installation_present(&current, &legacy, |_, _, _| Err("wrong team or identifier".into()))
+            let error =
+                owned_installation_present(
+                    &current,
+                    Some(&legacy),
+                    |_, _, _| Err("wrong team or identifier".into()),
+                )
                 .unwrap_err();
             assert_eq!(error.kind, MicrophonePluginErrorKind::VerificationFailed);
             assert_eq!(error.detail, "wrong team or identifier");
             std::fs::remove_dir(&legacy).unwrap();
             std::os::unix::fs::symlink(temp.path().join("missing"), &legacy).unwrap();
-            assert!(owned_installation_present(&current, &legacy, |_, _, _| Ok(())).is_err());
+            assert!(owned_installation_present(&current, Some(&legacy), |_, _, _| Ok(())).is_err());
             assert!(current.exists());
         }
 
@@ -831,7 +848,7 @@ mod macos {
                 );
                 Ok(())
             };
-            inspect_installation(&mut state, &current, &legacy, verify_fixture).unwrap();
+            inspect_installation(&mut state, &current, Some(&legacy), verify_fixture).unwrap();
             assert_eq!(state.state, MicrophonePluginState::NotInstalled);
             for (path, prefix) in [(&legacy, "Across"), (&current, "Oink")] {
                 state.input_loaded = path == &current;
@@ -840,19 +857,21 @@ mod macos {
                 std::fs::write(path.join("Contents/Info.plist"), format!(
                     "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleShortVersionString</key><string>0.1.0</string><key>{prefix}GitSHA</key><string>source</string><key>{prefix}PluginVersion</key><string>same-driver</string></dict></plist>"
                 )).unwrap();
-                inspect_installation(&mut state, &current, &legacy, verify_fixture).unwrap();
+                inspect_installation(&mut state, &current, Some(&legacy), verify_fixture).unwrap();
                 assert_eq!(state.state, MicrophonePluginState::VersionMismatch);
                 assert_eq!(state.installed_git_sha.as_deref(), Some("source"));
             }
             // Both names require cleanup even when all new driver hashes match.
             std::fs::remove_dir_all(&legacy).unwrap();
-            inspect_installation(&mut state, &current, &legacy, verify_fixture).unwrap();
+            inspect_installation(&mut state, &current, Some(&legacy), verify_fixture).unwrap();
             assert_eq!(state.state, MicrophonePluginState::Installed);
             state.feed_loaded = false;
-            inspect_installation(&mut state, &current, &legacy, verify_fixture).unwrap();
+            inspect_installation(&mut state, &current, Some(&legacy), verify_fixture).unwrap();
             assert_eq!(state.state, MicrophonePluginState::NotLoaded);
-            let error = inspect_installation(&mut state, &current, &legacy, |_, _, _| Err("invalid signature".into()))
-                .unwrap_err();
+            let error = inspect_installation(&mut state, &current, Some(&legacy), |_, _, _| {
+                Err("invalid signature".into())
+            })
+            .unwrap_err();
             assert_eq!(error.kind, MicrophonePluginErrorKind::VerificationFailed);
         }
 
@@ -937,6 +956,21 @@ mod macos {
             verify(Path::new("/usr/bin/true"), "=anchor apple", false).unwrap();
             assert!(REQUIREMENT.starts_with("=identifier"));
             assert!(PLUGIN_REQUIREMENT.starts_with("=identifier"));
+        }
+
+        #[test]
+        fn no_legacy_migration_does_not_verify_another_products_driver() {
+            let temp = tempfile::tempdir().unwrap();
+            let own = temp.path().join("LANDeskMicrophone.driver");
+            let other = temp.path().join("AcrossMicrophone.driver");
+            std::fs::create_dir(&other).unwrap();
+            assert!(
+                !owned_installation_present(&own, None, |_, _, _| {
+                    panic!("other driver's signature must not be inspected")
+                })
+                .unwrap()
+            );
+            assert!(other.is_dir());
         }
 
         #[test]

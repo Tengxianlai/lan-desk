@@ -6,10 +6,28 @@ unset BASH_ENV ENV CDPATH
 umask 022
 [[ $EUID == 0 ]] || { echo 'User: run sudo -v, then the documented locked installation command.' >&2; exit 2; }
 [[ "${OINK_MIC_INSTALL_VERIFIED:-}" == 1 ]] || { echo 'Run through privileged-bootstrap.sh.' >&2; exit 2; }
-destination=/Library/Audio/Plug-Ins/HAL/OinkMicrophone.driver
-# One-time migration exception: remove the shipped legacy bundle, never route to its UIDs.
-legacy_destination=/Library/Audio/Plug-Ins/HAL/AcrossMicrophone.driver
-backup_root='/Library/Application Support/Oink/AudioPluginBackups'
+app_id="${OINK_MIC_APP_ID:-com.hachiwii.oink}"
+team="${OINK_MIC_TEAM:-893V37X2CW}"
+case "$app_id" in
+  com.hachiwii.oink)
+    [[ "$team" == 893V37X2CW ]] || exit 2
+    destination=/Library/Audio/Plug-Ins/HAL/OinkMicrophone.driver
+    # Only upstream Oink owns this migration.
+    legacy=(/Library/Audio/Plug-Ins/HAL/AcrossMicrophone.driver)
+    backup_root='/Library/Application Support/Oink/AudioPluginBackups'
+    ;;
+  io.github.tengxianlai.landesk)
+    [[ "$team" =~ ^[A-Z0-9]{10}$ ]] || exit 2
+    destination=/Library/Audio/Plug-Ins/HAL/LANDeskMicrophone.driver
+    legacy=()
+    backup_root='/Library/Application Support/LAN Desk/AudioPluginBackups'
+    ;;
+  *) exit 2 ;;
+esac
+plugin_id="$app_id.microphone.driver"
+# On the system-provided Bash 3.2, use the conditional expansion for an
+# empty array under set -u.
+owned=("$destination" ${legacy[@]+"${legacy[@]}"})
 # Display-only progress: fixed root-owned directory, random token, atomic receipt.
 progress() {
   case "$1" in verify|copy_plugin|remove_plugin|restart_audio|finish) ;; *) return 2 ;; esac
@@ -32,31 +50,31 @@ case "$mode" in
     source_bundle="${2:?Specify the built OinkMicrophone.driver}"
     [[ -d "$source_bundle" && ! -L "$source_bundle" ]] || exit 2
     codesign --verify --strict "$source_bundle"
-    [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$source_bundle/Contents/Info.plist")" == com.hachiwii.oink.microphone.driver ]] || exit 2
+    [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$source_bundle/Contents/Info.plist")" == "$plugin_id" ]] || exit 2
     # Read all output: grep -q can give codesign SIGPIPE after a match under pipefail.
-    codesign -dv --verbose=2 "$source_bundle" 2>&1 | /usr/bin/grep -x 'TeamIdentifier=893V37X2CW' >/dev/null || { echo 'Unexpected signing team' >&2; exit 2; }
+    codesign -dv --verbose=2 "$source_bundle" 2>&1 | /usr/bin/grep -Fx "TeamIdentifier=$team" >/dev/null || { echo 'Unexpected signing team' >&2; exit 2; }
     ;;
   uninstall) ;;
   *) echo 'Usage: install.sh install <bundle> | uninstall' >&2; exit 2 ;;
 esac
 if [[ "$mode" == install ]]; then progress copy_plugin; else progress remove_plugin; fi
 # Reject either symlink before modifying either installation.
-for previous in "$destination" "$legacy_destination"; do
+for previous in "${owned[@]}"; do
   [[ ! -L "$previous" ]] || { echo 'Refusing symlink destination' >&2; exit 2; }
   if [[ -e "$previous" ]]; then
     [[ -d "$previous" ]] || { echo 'Refusing non-directory destination' >&2; exit 2; }
     if [[ "$previous" == "$destination" ]]; then
-      identifier=com.hachiwii.oink.microphone.driver
+      identifier="$plugin_id"
     else
       identifier=com.across.microphone.driver
     fi
     # Verify every existing bundle before backups/removal, including the legacy
     # name. Never trust a data-directory receipt or the filename alone.
     [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$previous/Contents/Info.plist")" == "$identifier" ]] || { echo 'Unexpected installed microphone bundle ID' >&2; exit 2; }
-    codesign --verify --strict -R "=identifier \"$identifier\" and anchor apple generic and certificate leaf[subject.OU] = \"893V37X2CW\"" "$previous"
+    codesign --verify --strict -R "=identifier \"$identifier\" and anchor apple generic and certificate leaf[subject.OU] = \"$team\"" "$previous"
   fi
 done
-for previous in "$destination" "$legacy_destination"; do
+for previous in "${owned[@]}"; do
   if [[ -e "$previous" ]]; then
     mkdir -p "$backup_root"
     backup="$backup_root/$(date -u +%Y%m%dT%H%M%SZ)-$$-$(basename "$previous")"
@@ -76,9 +94,9 @@ if [[ "$mode" == install ]]; then
   codesign --verify --strict "$staging/OinkMicrophone.driver"
   rm -rf "$destination"
   mv "$staging/OinkMicrophone.driver" "$destination"
-  rm -rf "$legacy_destination"
+  for previous in ${legacy[@]+"${legacy[@]}"}; do rm -rf "$previous"; done
 else
-  rm -rf "$destination" "$legacy_destination"
+  rm -rf "${owned[@]}"
 fi
 # User approved interruption of audio; launchd restarts the audio server.
 progress restart_audio

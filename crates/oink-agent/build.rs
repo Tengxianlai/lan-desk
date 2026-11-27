@@ -1,7 +1,30 @@
 fn main() {
     println!("cargo:rerun-if-changed=native/permissions.m");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        cc::Build::new()
+        println!("cargo:rerun-if-env-changed=LANDESK_MACOS_TEAM_ID");
+        let mut build = cc::Build::new();
+        let own_team = std::env::var("LANDESK_MACOS_TEAM_ID").ok();
+        let team = own_team.as_deref().unwrap_or("893V37X2CW");
+        assert!(
+            team.len() == 10 && team.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()),
+            "LANDESK_MACOS_TEAM_ID must be ten uppercase letters or digits"
+        );
+        let bundle = if own_team.is_some() {
+            "io.github.tengxianlai.landesk"
+        } else {
+            "com.hachiwii.oink"
+        };
+        build.define("OINK_MAC_TEAM_ID", Some(format!("\"{team}\"").as_str()));
+        build.define("OINK_MAC_BUNDLE_ID", Some(format!("\"{bundle}\"").as_str()));
+        for (name, id) in [
+            ("OINK_MIC_HOST_REQUIREMENT", bundle.to_owned()),
+            ("OINK_MIC_PLUGIN_REQUIREMENT", format!("{bundle}.microphone.driver")),
+        ] {
+            println!(
+                "cargo:rustc-env={name}==identifier \"{id}\" and anchor apple generic and certificate leaf[subject.OU] = \"{team}\""
+            );
+        }
+        build
             .file("native/permissions.m")
             .file("native/local-update.m")
             .file("native/startup-alert.m")

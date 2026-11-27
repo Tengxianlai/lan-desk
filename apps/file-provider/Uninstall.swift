@@ -54,10 +54,18 @@ struct UninstallRequest: Decodable {
 // and coordinated snapshots; it never requests a TCC permission.
 // The CLI and crash collector are signed tools, not independently registered
 // application bundles or permission-requesting processes.
+#if OINK_RELEASE
+let uninstallBundleIDs = [ReleaseIdentity.host, ReleaseIdentity.ui, ReleaseIdentity.subsystem]
+private let installedAppPath = ReleaseIdentity.application
+private let productName = ReleaseIdentity.displayName
+#else
 let uninstallBundleIDs = ["com.hachiwii.oink", "com.hachiwii.oink.ui", "com.hachiwii.oink.fileprovider"]
+private let installedAppPath = "/Applications/Oink.app"
+private let productName = "Oink"
+#endif
 
 func uninstallLocations(home: URL) -> [URL] {
-    var paths = ["Library/Application Support/Oink", "Library/Logs/Oink"]
+    var paths = ["Library/Application Support/\(productName)", "Library/Logs/\(productName)"]
     for id in uninstallBundleIDs {
         paths += ["Library/Caches/\(id)", "Library/Preferences/\(id).plist",
                   "Library/WebKit/\(id)", "Library/HTTPStorages/\(id)",
@@ -118,7 +126,7 @@ func stopOinkProcesses(app: URL, excluding: Set<pid_t> = [], includeExtension: B
 func installedUninstallApp() throws -> URL {
     let app = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    guard app.path == "/Applications/Oink.app", Bundle(url: app)?.bundleIdentifier == uninstallBundleIDs[0] else {
+    guard app.path == installedAppPath, Bundle(url: app)?.bundleIdentifier == uninstallBundleIDs[0] else {
         throw CocoaError(.executableNotLoadable)
     }
     return app

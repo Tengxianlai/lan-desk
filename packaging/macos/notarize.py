@@ -14,6 +14,7 @@ import sys
 import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-support'))
 from dmg import create
+from identity import IDENTITY, MACOS_RELEASE_TEAM, macos_release_identity
 from signing import notarize, private_run, select_identity, verify_signature, staple_and_validate
 from provenance import ROOT, source_tree_sha256
 
@@ -28,10 +29,12 @@ def main():
     args = p.parse_args()
     directory = args.directory.resolve()
     record = json.loads((directory / 'release.json').read_text())
+    profile = macos_release_identity(os.environ.get(MACOS_RELEASE_TEAM))
     if source_tree_sha256(ROOT) != record['source_tree_sha256']:
         p.error('run from the source tree recorded in the signed package')
-    if record['signing'] != 'developer-id' or record['team_id'] != '893V37X2CW':
-        p.error('expected the signed Oink Developer ID package')
+    if (record['signing'] != 'developer-id' or record['team_id'] != profile['macos']['team_id']
+            or record.get('bundle_id', IDENTITY['bundle_id']) != profile['bundle_id']):
+        p.error('expected a Developer ID package matching the selected app and team')
     for artifact in record['artifacts']:
         path = directory / artifact['name']
         if path.parent != directory or hashlib.sha256(path.read_bytes()).hexdigest() != artifact['sha256']:
@@ -42,7 +45,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='oink-notarize-', suffix='.noindex') as temporary:
         root = Path(temporary)
         subprocess.run(['ditto', '-x', '-k', str(archive), str(root)], check=True)
-        app = root / 'Oink.app'
+        app = root / profile['macos']['app']
         verify_signature(app, record['team_id'])
         app_result = notarize(archive, args.profile, args.keychain, args.timeout)
         if app_result['status'] == 'Accepted':

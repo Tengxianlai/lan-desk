@@ -12,6 +12,7 @@ SPEC = importlib.util.spec_from_file_location('macos_content', ROOT / 'packaging
 C = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(C)
 from localizations import DECLARATIONS, STRINGS, write_localizations
+from identity import IDENTITY, macos_release_identity
 
 
 class MacProductNames(unittest.TestCase):
@@ -27,12 +28,24 @@ class MacProductNames(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'basename'):
             C.verify_product_name(Path('Oink.app/Contents/Helpers/Oink UI.app'), info, 'Oink')
 
-    def test_tauri_helper_source_names_and_identity(self):
+    def test_nested_helper_plist_and_default_tauri_product(self):
         info = plistlib.loads((ROOT / 'apps/oink/src-tauri/Info.plist').read_bytes())
         C.verify_product_name(Path('Oink.app'), info, 'Oink')
         config = json.loads((ROOT / 'apps/oink/src-tauri/tauri.conf.json').read_text())
-        self.assertEqual(config['productName'], 'Oink')
-        self.assertEqual(config['identifier'], 'com.hachiwii.oink.ui')
+        fork = macos_release_identity('LANDESK999')
+        self.assertEqual(config['productName'], fork['name'])
+        self.assertEqual(config['identifier'], fork['bundle_id'])
+
+    def test_fork_release_uses_its_own_team_and_file_provider_namespace(self):
+        fork = macos_release_identity('LANDESK999')
+        mac = fork['macos']
+        self.assertEqual(mac['team_id'], 'LANDESK999')
+        self.assertEqual(mac['file_provider_id'], f"{fork['bundle_id']}.fileprovider")
+        self.assertEqual(mac['app_group_suffix'], f"{fork['bundle_id']}.files")
+        self.assertNotEqual(mac['file_provider_domain'], IDENTITY['macos']['file_provider_domain'])
+        self.assertIs(macos_release_identity(), IDENTITY)
+        with self.assertRaises(ValueError):
+            macos_release_identity('WRONG TEAM')
 
     def test_both_localized_names_cannot_override_product(self):
         with tempfile.TemporaryDirectory() as tmp:

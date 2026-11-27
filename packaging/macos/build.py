@@ -15,12 +15,12 @@ import tempfile
 import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-support'))
 from provenance import verify, digest
-from identity import artifact_stem
+from identity import IDENTITY, MACOS_RELEASE_TEAM, macos_release_identity
 import package_notes
 from payload import copy_notices
 from report_manifest import write_manifest, image_identity
 from signing import private_run, select_identity, notarize, staple_and_validate, awake_for_signing
-from localizations import DECLARATIONS, STRINGS, write_localizations
+from localizations import DECLARATIONS, localized_strings, write_localizations
 from macos_imports import verify_imports
 from macos_launch_smoke import launch_smoke
 from macos_registration import temporary_registrations
@@ -28,7 +28,7 @@ from macos_registration import temporary_registrations
 from versioning import release_version, macos_version_fields
 
 ROOT = Path(__file__).resolve().parents[2]
-I = json.loads((ROOT / 'packaging/identity.json').read_text())
+I = macos_release_identity(os.environ.get(MACOS_RELEASE_TEAM))
 PROVIDER_EXTENSION_FLAGS = ['-application-extension', '-Xlinker', '-e', '-Xlinker', '_OinkFileProviderMain',
                             '-l', 'extension']
 
@@ -45,7 +45,10 @@ def write_swift_identity(path):
     path.write_text('enum ReleaseIdentity {\n' + '\n'.join(
         f'    static let {key} = {json.dumps(value)}' for key, value in {
             'appGroupKey': I['macos']['app_group_key'], 'domain': I['macos']['file_provider_domain'],
-            'displayName': I['name'], 'subsystem': I['macos']['file_provider_id']}.items()) + '\n}\n')
+            'displayName': I['name'], 'subsystem': I['macos']['file_provider_id'],
+            'appGroup': I['macos']['team_id'] + '.' + I['macos']['app_group_suffix'],
+            'host': I['bundle_id'], 'ui': I['macos']['ui_id'],
+            'application': '/Applications/' + I['macos']['app']}.items()) + '\n}\n')
 
 
 def compile_provider_extension(common, generated, crash_object, output):
@@ -94,11 +97,16 @@ def main():
     except ValueError as error:
         p.error(str(error))
     trust = json.loads((ROOT / 'packaging/update-trust.json').read_text())
+    if I is not IDENTITY and (trust['mac']['enabled'] or trust['mac']['public_key']):
+        p.error('LAN Desk packages require independent update configuration or manual updates')
     if trust['mac']['enabled'] and not trust['mac']['public_key']:
         p.error('enabled Mac updates require the compiled Mac update public key')
     a.update_public_key = trust['mac']['public_key']
     a.identity = select_identity(a.team, a.signing_fingerprint)
     provenance = verify(a.binaries, a.source_tree_sha256, a.version, ('aarch64-apple-darwin' if a.arch == 'arm64' else 'x86_64-apple-darwin'), a.build, a.source_commit)
+    expected_identity = None if I is IDENTITY else {'bundle': I['bundle_id'], 'team': a.team}
+    if provenance.get('macos_signing_identity') != expected_identity:
+        p.error('native binaries were built for a different macOS app or signing team')
     if a.update_public_key:
         try:
             if len(base64.b64decode(a.update_public_key, validate=True)) != 32:
@@ -118,9 +126,8 @@ def main():
     for role in ['backend', 'agent', 'crash_collector']:
         shutil.copy2(a.binaries / b[role], mac / b[role])
     shutil.copy2(ROOT / 'apps/oink/src-tauri/icons/icon.icns', resources / 'icon.icns')
-    # macOS treats a basename/display-name mismatch as a user rename and
-    # shows the basename in Dock/Finder (verified on macOS 26). Keep both Oink;
-    # the helper's bundle identifier remains its distinct LaunchServices identity.
+    # Keep the nested helper's on-disk name expected by the backend.
+    helper_name = 'Oink'
     helper = app / 'Contents/Helpers/Oink.app'
     (helper / 'Contents/MacOS').mkdir(parents=True)
     shutil.copy2(a.binaries / b['ui'], helper / 'Contents/MacOS' / b['ui'])
@@ -128,7 +135,7 @@ def main():
     shutil.copy2(resources / 'icon.icns', helper / 'Contents/Resources/icon.icns')
     plist(helper / 'Contents/Info.plist', dict(
         CFBundleExecutable=b['ui'], CFBundleIdentifier=I['macos']['ui_id'],
-        CFBundleName=I['name'], CFBundleDisplayName=I['name'], CFBundlePackageType='APPL',
+        CFBundleName=helper_name, CFBundleDisplayName=helper_name, CFBundlePackageType='APPL',
         **macos_version_fields(a.version, a.build),
         CFBundleIconFile='icon.icns', LSMinimumSystemVersion=I['macos_minimum'], LSUIElement=True,
         NSHighResolutionCapable=True, **DECLARATIONS))
@@ -139,8 +146,8 @@ def main():
                 **macos_version_fields(a.version, a.build), CFBundleIconFile='icon.icns',
                 LSMinimumSystemVersion=I['macos_minimum'], LSUIElement=True, NSHighResolutionCapable=True,
                 NSBonjourServices=[I['bonjour_service']], **DECLARATIONS)
-    info.update(STRINGS['en'])
-    write_localizations(app, permissions=True)
+    info.update(localized_strings('en', True, I['name']))
+    write_localizations(app, permissions=True, name=I['name'])
     info[I['macos']['app_group_key']] = group
     # The app has no Sparkle; it downloads signed DMGs itself (v2 catalogs).
     # Clients up to 0.3.5 still install this bundle with their own Sparkle from
@@ -283,6 +290,8 @@ def main():
                       architecture=a.arch, minimum_os=I['macos_minimum'], protocol_baseline=1,
                       signing='developer-id', notarization='see detached release record',
                       update_policy='feed-v2' if trust['mac']['enabled'] else 'manual-only')
+        if I is not IDENTITY:
+            record['bundle_id'] = I['bundle_id']
         # The v1 appcast ZIP below is signed with the same key for <=0.3.5 clients.
         record['sparkle'] = dict(included=False, public_key_configured=bool(a.update_public_key))
         (resources / I['metadata_file']).write_text(json.dumps(record, indent=2) + '\n')
@@ -297,7 +306,7 @@ def main():
                 if entitlements:
                     args += ['--entitlements', str(entitlements)]
                 private_run(*args, path)
-            sign(plugin, 'com.hachiwii.oink.microphone.driver')
+            sign(plugin, I['bundle_id'] + '.microphone.driver')
             sign(finder, I['bundle_id'] + '.findersync', tmp / 'finder.plist')
             sign(paste_helper, I['bundle_id'] + '.paste', tmp / 'paste-host.plist')
             sign(ext, I['macos']['file_provider_id'], tmp / 'extension.plist')
@@ -334,7 +343,7 @@ def main():
                 if app_notary['status'] == 'Accepted':
                     staple_and_validate(app)
                     app_notary['stapled'] = True
-            stem = artifact_stem(a.version, 'macos', a.arch)
+            stem = f"{I['name']}-{a.version}-macos-{a.arch}"
             dmg = a.output / f'{stem}.dmg'
             from dmg import create
             create(app, dmg, a.tool_cache)

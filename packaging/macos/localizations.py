@@ -34,27 +34,27 @@ STRINGS = {
 }
 
 
-def localized_strings(language, permissions):
-    return {key: value for key, value in STRINGS[language].items()
+def localized_strings(language, permissions, name='Oink'):
+    return {key: value.replace('Oink', name) for key, value in STRINGS[language].items()
             if permissions or not key.endswith('UsageDescription')}
 
 
-def write_localizations(bundle, permissions=False):
+def write_localizations(bundle, permissions=False, name='Oink'):
     # Both the backend host and the nested WKWebView helper must advertise the
     # same languages. Otherwise macOS can select English for the helper even
     # though the user's first preferred language is one the UI supports.
     for language in STRINGS:
         directory = bundle / 'Contents/Resources' / (language + '.lproj')
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / 'InfoPlist.strings').write_bytes(plistlib.dumps(localized_strings(language, permissions)))
+        (directory / 'InfoPlist.strings').write_bytes(plistlib.dumps(localized_strings(language, permissions, name)))
 
 
-def verify_localizations(bundle, info, permissions=False):
+def verify_localizations(bundle, info, permissions=False, name='Oink'):
     if any(info.get(key) != value for key, value in DECLARATIONS.items()):
         raise RuntimeError('Mac bundle must declare the en, zh-Hans, ja and ko localizations')
     for language in STRINGS:
         resource = bundle / 'Contents/Resources' / (language + '.lproj') / 'InfoPlist.strings'
-        if not resource.is_file() or plistlib.loads(resource.read_bytes()) != localized_strings(language, permissions):
+        if not resource.is_file() or plistlib.loads(resource.read_bytes()) != localized_strings(language, permissions, name):
             raise RuntimeError('Mac localized InfoPlist.strings missing or incorrect: ' + language)
-    if permissions and any(info.get(key) != value for key, value in STRINGS['en'].items()):
+    if permissions and any(info.get(key) != value for key, value in localized_strings('en', True, name).items()):
         raise RuntimeError('Mac permission fallback strings differ from English localization')

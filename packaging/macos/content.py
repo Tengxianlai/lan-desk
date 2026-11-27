@@ -11,10 +11,10 @@ from macos_imports import verify_imports
 from versioning import release_version, macos_version_fields
 
 
-def verify_microphone(app, source_tree_sha256, team_id):
+def verify_microphone(app, source_tree_sha256, team_id, bundle_id='com.hachiwii.oink'):
     plugin = app / 'Contents/Resources/AudioPlugin/OinkMicrophone.driver'
     plugin_info = plistlib.loads((plugin / 'Contents/Info.plist').read_bytes())
-    if (plugin_info.get('CFBundleIdentifier') != 'com.hachiwii.oink.microphone.driver'
+    if (plugin_info.get('CFBundleIdentifier') != bundle_id + '.microphone.driver'
             or plugin_info.get('CFBundleExecutable') != 'OinkMicrophone'
             or plugin_info.get('OinkGitSHA') != source_tree_sha256
             or not re.fullmatch(r'[a-f0-9]{64}', plugin_info.get('OinkPluginVersion', ''))):
@@ -92,12 +92,15 @@ def verify_app(app, identity, architecture='arm64'):
         raise RuntimeError('Mac host identity, deployment target or App Group mismatch')
     helper = app / 'Contents/Helpers/Oink.app'
     ui = plistlib.loads((helper / 'Contents/Info.plist').read_bytes())
-    verify_product_name(helper, ui, identity['name'])
+    verify_product_name(helper, ui, 'Oink')
     if ui['CFBundleIdentifier'] != mac['ui_id'] or ui['LSMinimumSystemVersion'] != '14.2':
         raise RuntimeError('Mac UI bundle identity or deployment target mismatch')
     extension = app / 'Contents/PlugIns' / mac['file_provider_bundle']
     ext_info = plistlib.loads((extension / 'Contents/Info.plist').read_bytes())
-    if ext_info[mac['app_group_key']] != group or ext_info['LSMinimumSystemVersion'] != '14.2':
+    if (ext_info['CFBundleIdentifier'] != mac['file_provider_id']
+            or ext_info[mac['app_group_key']] != group
+            or ext_info['NSExtension']['NSExtensionFileProviderDocumentGroup'] != group
+            or ext_info['LSMinimumSystemVersion'] != '14.2'):
         raise RuntimeError('File Provider identity or deployment target mismatch')
     finder = app / 'Contents/PlugIns/OinkFinderSync.appex'
     finder_info = plistlib.loads((finder / 'Contents/Info.plist').read_bytes())
@@ -137,7 +140,8 @@ def verify_app(app, identity, architecture='arm64'):
                            'architecture': architecture, 'minimum_os': '14.2', 'signature_verified': True})
     for bundle, bundle_info in ((app, info), (helper, ui), (extension, ext_info), (finder, finder_info), (paste, paste_info)):
         verify_update_transport(bundle_info)
-        verify_localizations(bundle, bundle_info, permissions=bundle == app)
+        verify_localizations(bundle, bundle_info, permissions=bundle == app,
+                             name=identity['name'] if bundle == app else 'Oink')
         result = private_run('codesign', '-d', '--entitlements', ':-', bundle)
         entitlements = plistlib.loads(result.stdout.encode()) if result.stdout.strip() else {}
         verify_tcc_policy(bundle_info, entitlements)
@@ -170,6 +174,6 @@ def verify_app(app, identity, architecture='arm64'):
         raise RuntimeError('Mac crash report manifest differs from shipped images')
     if (app / 'Contents/Frameworks').exists():
         raise RuntimeError('Mac app must not embed frameworks (Sparkle was removed)')
-    verify_microphone(app, metadata['source_tree_sha256'], mac['team_id'])
+    verify_microphone(app, metadata['source_tree_sha256'], mac['team_id'], identity['bundle_id'])
     verify_signature(app, mac['team_id'])
     return components

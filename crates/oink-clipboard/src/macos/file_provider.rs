@@ -515,7 +515,9 @@ pub struct DomainStatus {
 pub fn inspect() -> Result<Option<DomainStatus>, ClipboardError> {
     let json = manager(&["inspect"], Instant::now() + Duration::from_secs(3))?;
     let domains: Vec<DomainStatus> = serde_json::from_str(&json).map_err(|e| error_at("decode_helper_response", e))?;
-    Ok(domains.into_iter().find(|d| d.id == "oink-files"))
+    Ok(domains
+        .into_iter()
+        .find(|d| d.id == oink_foundation::macos_product::PROVIDER_DOMAIN))
 }
 
 /// Open only Oink's hidden root in Finder. The system Enable button is left to the user.

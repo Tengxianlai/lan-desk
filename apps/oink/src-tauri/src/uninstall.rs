@@ -60,13 +60,11 @@ fn prepare<E>(mut run: impl FnMut(Step) -> Result<(), E>) -> Result<(), E> {
 }
 
 fn installed_bundle(exe: &Path) -> Option<PathBuf> {
-    // The UI runs from the nested helper Contents/Helpers/Oink.app, which has the
-    // same file name as the outer bundle; the installed app is the outermost one.
-    let bundle = exe
-        .ancestors()
-        .filter(|path| path.file_name().is_some_and(|name| name == "Oink.app"))
-        .last()?;
-    (bundle == Path::new("/Applications/Oink.app")).then(|| bundle.into())
+    // The UI runs from the nested helper. Only the outer installed bundle
+    // can be uninstalled.
+    let installed = Path::new(oink_foundation::macos_product::INSTALLED_APP);
+    let bundle = exe.ancestors().find(|path| *path == installed)?;
+    Some(bundle.into())
 }
 
 #[cfg(target_os = "macos")]

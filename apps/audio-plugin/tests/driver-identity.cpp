@@ -50,12 +50,12 @@ int main(int argc, char** argv) {
     unsigned inputs = 0, feeds = 0;
     for (auto device : devices) {
         const auto uid = stringProperty(device, kAudioDevicePropertyDeviceUID);
-        const bool input = uid == "com.hachiwii.oink.microphone.input.v1";
-        assert(input || uid == "com.hachiwii.oink.microphone.feed.v1");
+        const bool input = uid == OINK_MIC_PREFIX ".input.v1";
+        assert(input || uid == OINK_MIC_PREFIX ".feed.v1");
         input ? ++inputs : ++feeds;
-        assert(stringProperty(device, kAudioDevicePropertyModelUID) == "com.hachiwii.oink.microphone.v1");
-        assert(stringProperty(device, kAudioObjectPropertyName) == (input ? "Oink Microphone" : "Oink Microphone Feed"));
-        assert(stringProperty(device, kAudioObjectPropertyManufacturer) == "Oink");
+        assert(stringProperty(device, kAudioDevicePropertyModelUID) == OINK_MIC_PREFIX ".v1");
+        assert(stringProperty(device, kAudioObjectPropertyName) == (input ? OINK_MIC_PRODUCT " Microphone" : OINK_MIC_PRODUCT " Microphone Feed"));
+        assert(stringProperty(device, kAudioObjectPropertyManufacturer) == OINK_MIC_PRODUCT);
         assert(integerProperty(device, kAudioDevicePropertyIsHidden, kAudioObjectPropertyScopeGlobal) == !input);
         const auto scope = input ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput;
         // HAL asks eligibility separately for input and output. An input-only

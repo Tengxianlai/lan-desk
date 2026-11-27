@@ -105,7 +105,7 @@ pub(crate) fn apply(settings: &Settings) -> io::Result<()> {
             "-e",
             if settings.paste_as_file { "use" } else { "ignore" },
             "-i",
-            "com.hachiwii.oink.findersync",
+            oink_foundation::macos_product::FINDER_SYNC_ID,
         ]))?;
     }
     #[cfg(windows)]

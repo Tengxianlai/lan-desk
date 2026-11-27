@@ -62,6 +62,17 @@ jobs:
       - run: 'cargo test --locked -p oink-network --lib discovery::'
       - run: cargo test --locked -p oink-agent --lib display_handoff
       - run: cargo test --locked -p oink-agent --test link_scenarios file_transfer_interrupted_by_link_drop_completes_after_reconnect
+      - if: runner.os == 'macOS'
+        name: Compile LAN Desk with its own macOS signing identities
+        env:
+          LANDESK_MACOS_TEAM_ID: LANDESK999
+          LANDESK_MACOS_UI_ID: io.github.tengxianlai.landesk.ui
+        run: |
+          cargo check --locked -p oink-ui --features custom-protocol -p oink-agent
+          cargo test --locked -p oink-agent --lib microphone_plugin::macos
+          python3 packaging/macos/check.py
+          tree=$(python3 build-support/provenance.py)
+          bash apps/audio-plugin/build.sh "$RUNNER_TEMP/landesk-audio" "$tree"
   macos-display-trial:
     if: ${{ inputs.macos_trial }}
     runs-on: macos-15
@@ -139,7 +150,7 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'landesk-msi'
-          python build-support/package.py --platform windows --public-version --sequence 901 --output-root $output
+          python build-support/package.py --platform windows --public-version --sequence 902 --output-root $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $msi = @(Get-ChildItem $output -Recurse -File -Filter 'Oink-*-windows-x64.msi')
           if ($msi.Count -ne 1) { throw 'Expected one verified MSI' }

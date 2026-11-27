@@ -196,11 +196,11 @@ pub(crate) fn reset_if_fresh(data: &Path, mut reset: impl FnMut() -> anyhow::Res
 #[cfg(target_os = "macos")]
 pub(crate) fn prepare(data: &Path) -> anyhow::Result<Option<Worker>> {
     let home = std::env::var_os("HOME").ok_or_else(|| anyhow::anyhow!("HOME unavailable"))?;
-    let installed = Path::new("/Applications/Oink.app/Contents/MacOS");
+    let installed = Path::new(oink_foundation::macos_product::INSTALLED_APP).join("Contents/MacOS");
     // Isolated instances and bare development executables never manipulate the
     // installed provider's namespace. The registered manager is required by macOS.
     if data != oink_foundation::paths::StoragePaths::macos(&std::path::PathBuf::from(home)).data
-        || std::env::current_exe()?.parent() != Some(installed)
+        || std::env::current_exe()?.parent() != Some(installed.as_path())
     {
         return Ok(None);
     }
@@ -237,7 +237,7 @@ pub(crate) fn prepare(data: &Path) -> anyhow::Result<Option<Worker>> {
 
 #[cfg(target_os = "macos")]
 fn prepare_native(data: &Path, state: LaunchState, current: &dyn Fn() -> bool) -> anyhow::Result<()> {
-    let installed = Path::new("/Applications/Oink.app/Contents/MacOS");
+    let installed = Path::new(oink_foundation::macos_product::INSTALLED_APP).join("Contents/MacOS");
     let app = installed.parent().unwrap().parent().unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(85);
     let reset_token = state.reset_token.clone();
@@ -400,7 +400,8 @@ fn registration_paths(output: &str) -> std::collections::BTreeSet<std::path::Pat
         .lines()
         .filter_map(|line| {
             let line = line.trim_start_matches([' ', '+', '-', '=', '!', '?']);
-            if !line.starts_with("com.hachiwii.oink.fileprovider(") {
+            let id = oink_foundation::macos_product::PROVIDER_ID;
+            if !line.strip_prefix(id).is_some_and(|value| value.starts_with('(')) {
                 return None;
             }
             let path = line.split('\t').next_back()?.trim();
@@ -446,7 +447,7 @@ fn register_provider_with(
         "-m".as_ref(),
         "-v".as_ref(),
         "-i".as_ref(),
-        "com.hachiwii.oink.fileprovider".as_ref(),
+        oink_foundation::macos_product::PROVIDER_ID.as_ref(),
     ];
     let own_selected =
         registration_paths(&checked(plugin, &selected_args)?) == std::collections::BTreeSet::from([own.clone()]);
@@ -458,7 +459,7 @@ fn register_provider_with(
             "-D".as_ref(),
             "-v".as_ref(),
             "-i".as_ref(),
-            "com.hachiwii.oink.fileprovider".as_ref(),
+            oink_foundation::macos_product::PROVIDER_ID.as_ref(),
         ],
     )?;
     let paths = registration_paths(&all);

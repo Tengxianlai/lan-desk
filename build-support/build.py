@@ -9,12 +9,12 @@ import re
 import shlex
 import subprocess
 from provenance import digest, source_tree_sha256
+from identity import IDENTITY, MACOS_RELEASE_TEAM, macos_release_identity
 from versioning import release_version
 from package_cache import configure_cache
 from update_qualification import origin as test_origin, verify_binaries
 
 ROOT = Path(__file__).resolve().parents[1]
-IDENTITY = json.loads((ROOT / 'packaging/identity.json').read_text())
 TARGETS = ('aarch64-apple-darwin', 'x86_64-pc-windows-msvc', 'x86_64-apple-darwin')
 
 
@@ -118,7 +118,14 @@ def main():
     if a.windows_update_test_feed:
         features += ',oink-winsvc/test-feed'
     macos = a.target.endswith('-apple-darwin')
+    identity = IDENTITY
     if macos:
+        try:
+            identity = macos_release_identity(environment.get(MACOS_RELEASE_TEAM))
+        except ValueError as error:
+            p.error(str(error))
+        if identity is not IDENTITY:
+            environment['LANDESK_MACOS_UI_ID'] = identity['macos']['ui_id']
         # rustc must gather native objects while its LTO temporary directories
         # still exist; running dsymutil later loses their debug information.
         environment['CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO'] = 'packed'
@@ -126,7 +133,7 @@ def main():
     npm = 'npm.cmd' if platform.system() == 'Windows' else 'npm'
     # A hash can be an all-numeric identifier with a leading zero, which SemVer
     # rejects. Keep Tauri's internal version canonical; runtime labels use env.
-    config = {'productName': IDENTITY['name'], 'identifier': IDENTITY['bundle_id'],
+    config = {'productName': identity['name'], 'identifier': identity['macos']['ui_id'] if identity is not IDENTITY else identity['bundle_id'],
               'version': a.version, 'bundle': {'macOS': {'minimumSystemVersion': IDENTITY['macos_minimum']}}}
     run(npm, 'ci', cwd=ROOT, env=environment)
     run(npm, 'run', 'licenses:check', cwd=ROOT, env=environment)
@@ -176,6 +183,8 @@ def main():
                   update_test_feed=a.windows_update_test_feed, update_test_fail_health=a.windows_update_test_fail_health,
                   identity_sha256=digest(ROOT / 'packaging/identity.json'),
                   files={name: digest(output / name) for name in names})
+    if macos and identity is not IDENTITY:
+        record['macos_signing_identity'] = dict(bundle=identity['bundle_id'], team=identity['macos']['team_id'])
     (output / 'release-build.json').write_text(json.dumps(record, indent=2) + '\n')
 
 

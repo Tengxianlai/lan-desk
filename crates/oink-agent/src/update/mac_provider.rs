@@ -28,9 +28,9 @@ impl Suspension {
         }
         let domains: Vec<Domain> = serde_json::from_str(&run(&result.manager, "inspect", deadline, current)?)
             .map_err(|_| Error::Transaction)?;
-        result.prepared = domains
-            .iter()
-            .any(|d| d.id == "oink-files" && d.hidden && d.enabled && !d.disconnected);
+        result.prepared = domains.iter().any(|d| {
+            d.id == oink_foundation::macos_product::PROVIDER_DOMAIN && d.hidden && d.enabled && !d.disconnected
+        });
         if !result.prepared {
             return Ok(result);
         }

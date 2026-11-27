@@ -102,10 +102,10 @@ std::shared_ptr<aspl::Driver> createDriver() {
     auto state = std::make_shared<State>();
     for (bool input : {true, false}) {
         aspl::DeviceParameters params;
-        params.Name = input ? "Oink Microphone" : "Oink Microphone Feed";
-        params.Manufacturer = "Oink";
-        params.DeviceUID = input ? "com.hachiwii.oink.microphone.input.v1" : "com.hachiwii.oink.microphone.feed.v1";
-        params.ModelUID = "com.hachiwii.oink.microphone.v1";
+        params.Name = input ? OINK_MIC_PRODUCT " Microphone" : OINK_MIC_PRODUCT " Microphone Feed";
+        params.Manufacturer = OINK_MIC_PRODUCT;
+        params.DeviceUID = input ? OINK_MIC_PREFIX ".input.v1" : OINK_MIC_PREFIX ".feed.v1";
+        params.ModelUID = OINK_MIC_PREFIX ".v1";
         params.FirmwareVersion = "v1:" OINK_PLUGIN_VERSION ":" OINK_PLUGIN_GIT_SHA;
         params.SampleRate = Rate;
         params.ChannelCount = 1;

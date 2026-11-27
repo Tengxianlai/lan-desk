@@ -12,7 +12,7 @@ import platform
 import subprocess
 import sys
 from provenance import ROOT, source_inventory, source_tree_sha256
-from identity import IDENTITY
+from identity import IDENTITY, MACOS_RELEASE_TEAM, macos_release_identity
 from versioning import local_source_commit, package_build, release_version
 import package_notes
 
@@ -33,6 +33,7 @@ def main():
                    help='Portable source modes for an archive without a Git index')
     p.add_argument('--tool-cache', type=Path, default=Path.home() / '.cache/oink-build')
     p.add_argument('--signing-fingerprint', default=os.environ.get('MACOS_SIGNING_FINGERPRINT'), help='Optional SHA1 of an existing Developer ID certificate')
+    p.add_argument('--macos-team-id', help='Apple Developer team for a separately signed LAN Desk app')
     p.add_argument('--notary-profile', default=os.environ.get('NOTARY_PROFILE'))
     p.add_argument('--notary-keychain', type=Path)
     p.add_argument('--notary-timeout', type=int, default=300)
@@ -48,6 +49,16 @@ def main():
         p.error(str(error))
     if a.windows_update_test_feed and (a.platform != 'windows' or a.public_version):
         p.error('test update feeds require a local Windows package, never --public-version')
+    if a.macos_team_id and a.platform != 'macos':
+        p.error('the Apple Developer team applies only to Mac packages')
+    environment = os.environ.copy()
+    macos = a.platform == 'macos'
+    try:
+        mac_identity = macos_release_identity(a.macos_team_id or environment.get(MACOS_RELEASE_TEAM)) if macos else None
+    except ValueError as error:
+        p.error(str(error))
+    if a.macos_team_id:
+        environment[MACOS_RELEASE_TEAM] = a.macos_team_id
     expected = 'Darwin' if a.platform == 'macos' else 'Windows'
     if platform.system() != expected or not supported_host(a.platform):
         p.error('run on a Mac or x64 Windows build host for the selected platform')
@@ -82,11 +93,10 @@ def main():
     snapshot = output / 'source-inventory.json'
     (output / 'build-environment.json').write_text(json.dumps({**tools, 'version': version, 'source_commit': commit}, indent=2) + '\n')
     snapshot.write_text(json.dumps({'schema': 1, 'source_tree_sha256': tree, 'files': inventory}, indent=2) + '\n')
-    macos = a.platform == 'macos'
     if macos:
         sys.path.insert(0, str(ROOT / 'packaging/macos'))
         from signing import select_identity
-        a.signing_fingerprint = select_identity('893V37X2CW', a.signing_fingerprint)
+        a.signing_fingerprint = select_identity(mac_identity['macos']['team_id'], a.signing_fingerprint)
     target = ('aarch64-apple-darwin' if a.arch == 'arm64' else 'x86_64-apple-darwin') if macos else 'x86_64-pc-windows-msvc'
     common = ['--build', str(a.build), '--source-tree-sha256', tree]
     if commit:
@@ -97,7 +107,7 @@ def main():
                '--source-inventory', str(snapshot), '--symbols-output', str(output / 'symbols.noindex'), *common]
     if a.windows_update_test_fail_health:
         command += ['--windows-update-test-fail-health']
-    subprocess.run(command, cwd=ROOT, check=True)
+    subprocess.run(command, cwd=ROOT, env=environment, check=True)
     binaries = Path(os.environ.get('CARGO_TARGET_DIR', ROOT / 'target')) / target / 'release'
     command = [sys.executable, str(ROOT / 'packaging' / a.platform / 'build.py'),
                '--binaries', str(binaries), '--output', str(output), '--update-notes-file', str(notes_file), *common]
@@ -111,7 +121,7 @@ def main():
         command += ['--tool-cache', str(a.tool_cache)]
         if a.run_native_tests:
             command += ['--run-native-tests']
-    subprocess.run(command, cwd=ROOT, check=True)
+    subprocess.run(command, cwd=ROOT, env=environment, check=True)
     # Public CI uploads in its explicit workflow step; in-house packages use
     # the same uploader and retain symbols even when no token is configured.
     if not a.public_version:
