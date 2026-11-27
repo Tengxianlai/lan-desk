@@ -27,6 +27,8 @@ npm run -w apps/oink build
 
 浏览器开发预览用于检查界面。原生功能需要带平台权限的桌面程序。首轮真机目标是 Windows 11 x64 和 macOS 14.2 以上的 Apple 芯片 Mac。离开 Wi-Fi、回到原网络、换了 IP 后的自动重连属于真机验证计划。
 
+双向拖放、单向音频和换 IP 重连的验收步骤见[真机验证文档](docs/hardware-validation.md)。
+
 ## 署名与许可证
 
 LAN Desk 是 Oink 的修改版，基于上游提交 `3e663a654b328193cef072972d4f26e32846cd09`。原项目作者及第三方署名保留在 [NOTICE](NOTICE) 和 [第三方许可证清单](THIRD_PARTY_LICENSES.md)。源码遵循 [GPL-3.0-only](LICENSE) 与[附加条款](LICENSE-ADDITIONAL-TERMS.md)。

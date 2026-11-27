@@ -20,3 +20,31 @@ jobs:
       - run: npm run -w apps/oink typecheck
       - run: npm run -w apps/oink test
       - run: npm run -w apps/oink build
+  native-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      MACOSX_DEPLOYMENT_TARGET: '14.2'
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: '1.99.0'
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.14.1'
+          cache: npm
+      - run: npm install --global npm@11.11.0
+      - run: npm ci
+      - run: npm run -w apps/oink build
+      - run: cargo build --locked -p oink-ui --features custom-protocol -p oink-agent -p oink-crash
+      - run: cargo test --locked -p oink-network --lib discovery::

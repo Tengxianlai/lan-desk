@@ -27,6 +27,8 @@ npm run -w apps/oink build
 
 The frontend dev server is available via npm run -w apps/oink dev. Native pairing, input hooks, audio capture, and Finder/Explorer dragging require the desktop shell and platform permissions. The initial hardware targets are Apple silicon with macOS 14.2+ and x64 Windows 11. The upstream build tools remain in the source tree; this repository leaves the upstream release and signing workflows disabled.
 
+See [Windows and Mac hardware validation](docs/hardware-validation.md) for the test cases and expected behavior.
+
 ## Changes in this derivative
 
 - Added the desk setup panel and Mac-to-Windows audio shortcuts using the existing device controls.
