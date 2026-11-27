@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def copy_notices(destination):
     manifest = json.loads((ROOT / 'third-party-licenses.json').read_text())
     paths = {'third-party-licenses.json', 'THIRD_PARTY_LICENSES.md', 'NOTICE', 'LICENSE',
-             'LICENSE-ADDITIONAL-TERMS.md'}
+             'LICENSE-ADDITIONAL-TERMS.md',
+             'crates/oink-agent/src/display_handoff/LICENSE-DisplayHandoff'}
     for component in manifest['components']:
         paths.update(license['path'] for license in component['licenseFiles'])
     for relative in sorted(paths):
