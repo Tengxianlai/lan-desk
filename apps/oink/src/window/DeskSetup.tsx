@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Dialog } from 'oink-ui';
 import type { Device } from '../devices/types';
 import { useLanguage } from '../i18n';
+import { DisplayHandoff } from './DisplayHandoff';
 
 type AudioMode = 'exit' | 'forwarding';
 
@@ -56,6 +57,9 @@ export function DeskSetup({ devices, container, pending = false, onAudio }: {
                             {macSource ? text('Mac 已启用转发', 'Mac forwarding enabled') : text('开启 Mac 转发', 'Enable Mac forwarding')}
                         </Button>
                     </div> : <p>{text('配对组里只有一台 Windows 和一台 Mac 时，这里会显示快捷按钮。其它布局可以从设备菜单配置。', 'The shortcut buttons appear for a group with one Windows PC and one Mac. Use the device menu for other layouts.')}</p>}
+                </li>
+                <li>
+                    <DisplayHandoff active={open} devices={devices} />
                 </li>
             </ol>
         </Dialog>

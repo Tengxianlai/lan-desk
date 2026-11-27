@@ -885,6 +885,19 @@ wire_map!(ControlPowerState, validate_power_state, {
     3 => system: bool = required;
     4 => activity: bool = required;
 });
+
+wire_map!(DisplayHandoffRequest, no_validation, {
+    1 => transaction: u64 = required;
+    2 => step: u8 = required;
+    3 => windows_input: u8 = required;
+    4 => mac_input: u8 = required;
+});
+
+wire_map!(DisplayHandoffResult, no_validation, {
+    1 => transaction: u64 = required;
+    2 => step: u8 = required;
+    3 => code: u8 = required;
+});
 fn validate_power_state(raw: &RawMap) -> Result<()> {
     if !required::<bool>(raw, 1)?
         && (required::<bool>(raw, 2)? || required::<bool>(raw, 3)? || required::<bool>(raw, 4)?)

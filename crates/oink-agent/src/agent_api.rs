@@ -822,6 +822,9 @@ fn check_size(s: Size) -> ApiResult<()> {
 }
 
 impl AgentApi for Node {
+    fn display_handoff(&self, command: crate::display_handoff::Command) -> ApiResult<crate::display_handoff::Status> {
+        self.display_handoff_command(command)
+    }
     fn auto_unlock_status(&self) -> ApiResult<crate::auto_unlock::Status> {
         crate::auto_unlock::status(self.data_dir())
     }

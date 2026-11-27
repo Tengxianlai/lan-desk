@@ -1555,7 +1555,9 @@ impl Owner {
             | Message::NotifyAction(_)
             | Message::NotifyDismiss(_)
             | Message::LayoutArrangementRequest(_)
-            | Message::LayoutArrangementResult(_) => {
+            | Message::LayoutArrangementResult(_)
+            | Message::DisplayHandoffRequest(_)
+            | Message::DisplayHandoffResult(_) => {
                 if !self.sessions[&id].ready || !self.state.roster().contains(peer.device_id) {
                     return Err(v1::ErrorCode::NotReady.into());
                 }

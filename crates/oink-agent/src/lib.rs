@@ -27,6 +27,7 @@ mod hotkeys;
 pub mod instance;
 pub mod ipc;
 pub mod layout_profiles;
+pub mod display_handoff;
 pub mod layout_sync;
 pub mod logs;
 

@@ -14,6 +14,16 @@ A desktop app for a Windows PC and a Mac on the same desk. Move the pointer acro
 
 The app uses a peer connection for transfers. Discovery does not require fixed addresses or a mounted share. Some Wi-Fi networks isolate clients even when they show the same network name. If discovery is blocked but the two machines can still communicate, enter the other machine's current address manually.
 
+### Shared monitor
+
+LAN Desk switches a dual-input DDC/CI monitor over the existing authenticated, direct connection between paired devices. Both computers must run a LAN Desk build with display handoff. The monitor stays directly connected to both computers.
+
+1. On Windows, show its input on the shared right monitor. Extend the two displays and set the right monitor as primary. In **Desk setup → Switch shared monitor**, select the paired Mac, enter the two DDC input codes and save.
+2. Select the Mac input using the monitor menu. On an Apple silicon Mac, install [m1ddc](https://github.com/waydabber/m1ddc) and configure the same pair of input codes in **Desk setup**. If more than one display is detected, enter the shared monitor's System UUID from `m1ddc display list detailed`.
+3. Click **Return to Windows** on the Mac, and then **Switch to Mac** on Windows. Windows saves and restores the dual-display layout. While the right screen shows the Mac, Windows uses its left monitor alone.
+
+DisplayPort 1 and 2 commonly use codes 15 and 16. Keep the Mac awake and reachable, especially with the lid closed. If a connection or monitor cannot confirm a switch, use the monitor's own input menu and Windows Display settings to recover. The feature uses no SMB share or separate network listener.
+
 ## Developing
 
 The desktop UI uses React and Tauri. The platform engines are Rust plus native components. Use the Node and npm versions in [package.json](package.json) and the Rust toolchain in [rust-toolchain.toml](rust-toolchain.toml).

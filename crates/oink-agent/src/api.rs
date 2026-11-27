@@ -1842,6 +1842,10 @@ pub struct SubscriptionId(pub u64);
 /// 界面调用服务进程的接口。实现必须线程安全；命令可能阻塞（例如 `connect_by_ip` 等待网络），
 /// 界面在后台线程调用。
 pub trait AgentApi: Send + Sync {
+    fn display_handoff(&self, _command: crate::display_handoff::Command) -> ApiResult<crate::display_handoff::Status> {
+        Err(ApiError::Unavailable { message: "Display handoff is unavailable".into() })
+    }
+
     fn auto_unlock_status(&self) -> ApiResult<crate::auto_unlock::Status> {
         Err(ApiError::Unavailable {
             message: "自动解锁不可用".into(),
@@ -2173,6 +2177,7 @@ pub trait AgentApi: Send + Sync {
 #[serde(tag = "method", content = "params", rename_all = "snake_case", deny_unknown_fields)]
 #[allow(clippy::large_enum_variant)]
 pub enum Request {
+    DisplayHandoff(crate::display_handoff::Command),
     AutoUnlockStatus,
     SaveAutoUnlock {
         password: crate::auto_unlock::Password,
@@ -2496,6 +2501,7 @@ pub enum Request {
 #[serde(untagged)]
 #[allow(clippy::large_enum_variant)]
 pub enum Reply {
+    DisplayHandoff(crate::display_handoff::Status),
     AutoUnlockStatus(crate::auto_unlock::Status),
     LayoutProfile(serde_json::Value),
     ConnectionQuality(ConnectionQuality),
@@ -2557,6 +2563,7 @@ pub fn dispatch<A: AgentApi + ?Sized>(api: &A, req: Request) -> ApiResult<Reply>
     use Request as R;
     let unit = |r: ApiResult<()>| r.map(|()| Reply::Unit);
     match req {
+        R::DisplayHandoff(command) => api.display_handoff(command).map(Reply::DisplayHandoff),
         R::AutoUnlockStatus => api.auto_unlock_status().map(Reply::AutoUnlockStatus),
         R::SaveAutoUnlock { password } => unit(api.save_auto_unlock(password)),
         R::DisableAutoUnlock => unit(api.disable_auto_unlock()),

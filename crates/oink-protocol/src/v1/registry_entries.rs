@@ -164,6 +164,8 @@ message_registry! {
     0x1201 => LayoutProfilesReceipt(LayoutProfilesReceipt), [Route {kind:13, transport:Transport::Low, extra_capabilities:&[]}], ["oink.group/1", "oink.layout.profiles/1", "oink.low/1"], Allow;
     0x0d2f => LayoutArrangementRequest(LayoutArrangementRequest), [Route {kind:2, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.group/1", "oink.layout.arrangement/1"], Allow;
     0x0d30 => LayoutArrangementResult(LayoutArrangementResult), [Route {kind:2, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.group/1", "oink.layout.arrangement/1"], Allow;
+    0x0d31 => DisplayHandoffRequest(DisplayHandoffRequest), [Route {kind:2, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.group/1", "landesk.display-handoff/1"], Suspend;
+    0x0d32 => DisplayHandoffResult(DisplayHandoffResult), [Route {kind:2, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.group/1", "landesk.display-handoff/1"], Suspend;
     0x1103 => ArrangementPreview(ArrangementPreview), [Route {kind:12, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.layout.projection/1", "oink.layout.preview/1"], Allow;
     0x1220 => LayoutProfilesStateV3(LayoutProfilesStateV3), [Route {kind:15, transport:Transport::Low, extra_capabilities:&[]}], ["oink.group/1", "oink.layout.profiles/3", "oink.low/1"], Allow;
     0x1221 => LayoutProfilesReceiptV3(LayoutProfilesReceipt), [Route {kind:15, transport:Transport::Low, extra_capabilities:&[]}], ["oink.group/1", "oink.layout.profiles/3", "oink.low/1"], Allow;

@@ -406,6 +406,7 @@ fn offer_profile(components: super::Components) -> oink_network::negotiation::Of
             "oink.notify/1",
             "oink.notify.microphone/1",
             "oink.power/1",
+            crate::display_handoff::CAPABILITY,
             // No visible windows on the logon desktop: no trail.
             "oink.input.trail/1",
         ]);
@@ -450,6 +451,7 @@ fn application_profile() -> oink_network::negotiation::OfferProfile {
                 "oink.notify/1",
                 "oink.notify.microphone/1",
                 "oink.power/1",
+                crate::display_handoff::CAPABILITY,
                 "oink.wallpaper/1",
                 "oink.layout.projection/1",
                 "oink.layout.profiles/3",

@@ -804,3 +804,16 @@ body:has(.oink-app:is([data-view="main"], [data-view="panel"])) { background: tr
 .lan-desk-setup { display: grid; gap: 14px; margin: 0; padding-inline-start: 1.25rem; }
 .lan-desk-setup p { margin-block: 4px 0; }
 .lan-desk-setup__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.lan-desk-handoff-form, .lan-desk-handoff-form label { display: grid; gap: 5px; }
+.lan-desk-handoff-form { gap: 9px; }
+.lan-desk-handoff-form > button { justify-self: start; }
+.lan-desk-handoff-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lan-desk-handoff-form :is(input, select) {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+}

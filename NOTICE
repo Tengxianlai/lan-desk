@@ -9,6 +9,9 @@ Reviewed Rust MPL-covered sources are available under MPL-2.0 and additionally G
 WiX firewall custom actions and installer UI remain separate MS-RL installer files. Their corresponding source is at the pinned upstream commit linked in the inventory; provide it with release source materials.
 See THIRD_PARTY_LICENSES.md and licenses/ for the complete upstream terms, notices and patent declarations.
 
+LAN Desk's Windows display handoff code is adapted from https://github.com/Tengxianlai/display-handoff.
+Copyright (c) 2026 Display Handoff contributors (MIT). Full terms: crates/oink-agent/src/display_handoff/LICENSE-DisplayHandoff.
+
 Lucide fold-horizontal icon (adapted) 1.31.0 (ISC)
 Copyright (c) 2026 Lucide Icons and Contributors
 Full terms: licenses/texts/b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57.txt

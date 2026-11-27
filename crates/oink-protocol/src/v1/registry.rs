@@ -127,6 +127,7 @@ pub const CAPABILITIES: &[&str] = &[
     "oink.input.keymap-none/1",
     "oink.pointer.entry-protection/1",
     "oink.power/1",
+    "landesk.display-handoff/1",
     "oink.cloud-file-links/1",
     "oink.input.lock-remote-windows/1",
     "oink.auto-unlock.sync/1",
