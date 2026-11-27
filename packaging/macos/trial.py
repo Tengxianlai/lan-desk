@@ -17,7 +17,6 @@ from payload import copy_notices
 PRODUCT = 'LAN Desk'
 BUNDLE_ID = 'io.github.tengxianlai.landesk'
 ICON = ROOT / 'apps/oink/src-tauri/icons/icon.icns'
-HANDOFF_LICENSE = ROOT / 'crates/oink-agent/src/display_handoff/LICENSE-DisplayHandoff'
 
 
 def run(*args):
@@ -31,7 +30,7 @@ def bundle(path, identifier, executable, binaries, version, build, host=False):
     macos.mkdir(parents=True)
     resources.mkdir()
     for name, binary in binaries.items():
-        run('lipo', '-verify_arch', 'arm64', binary)
+        run('lipo', binary, '-verify_arch', 'arm64')
         shutil.copy2(binary, macos / name)
     shutil.copy2(ICON, resources / 'icon.icns')
 
@@ -74,7 +73,6 @@ def main():
     ui = app / 'Contents/Helpers/Oink.app'
     bundle(ui, ui_id, 'oink', {'oink': args.binaries / 'oink'}, version, build)
     copy_notices(resources)
-    shutil.copy2(HANDOFF_LICENSE, resources / 'LICENSE-DisplayHandoff')
     shutil.copytree(resources, ui / 'Contents/Resources', dirs_exist_ok=True)
 
     sign(app_mac / 'oink-agent', BUNDLE_ID + '.agent')
