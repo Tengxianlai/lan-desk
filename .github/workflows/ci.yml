@@ -9,11 +9,15 @@ on:
         description: Build the Apple silicon display handoff trial app
         type: boolean
         default: false
+      windows_trial:
+        description: Build the Windows x64 display handoff trial installer
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   desktop-ui:
-    if: ${{ !inputs.macos_trial }}
+    if: ${{ !inputs.macos_trial && !inputs.windows_trial }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -27,7 +31,7 @@ jobs:
       - run: npm run -w apps/oink test
       - run: npm run -w apps/oink build
   native-build:
-    if: ${{ !inputs.macos_trial }}
+    if: ${{ !inputs.macos_trial && !inputs.windows_trial }}
     strategy:
       fail-fast: false
       matrix:
@@ -90,4 +94,63 @@ jobs:
           path: |
             ${{ runner.temp }}/landesk-trial/*.zip
             ${{ runner.temp }}/landesk-trial/SHA256SUMS
+          if-no-files-found: error
+  windows-display-trial:
+    if: ${{ inputs.windows_trial }}
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '8'
+      DOTNET_ROLL_FORWARD: Major
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: '1.99.0'
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.14.1'
+          cache: npm
+      - run: npm install --global npm@11.11.0
+      - name: Set up pinned attribution tools
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'landesk-license-tools'
+          New-Item -ItemType Directory -Path $tools | Out-Null
+          $pins = @(
+            @{Name='cargo-about'; Version='0.9.2'; SHA='1c03e5890238562497c2d89a3b75b02560af349c1fc3e713d3284f532a5cd748'}
+            @{Name='cargo-deny'; Version='0.20.2'; SHA='975a22143262fd27476d19ee00c7af67978426e40e1dee94eed6bbade1cf87dc'}
+          )
+          foreach ($pin in $pins) {
+            $name = $pin.Name
+            $version = $pin.Version
+            $stem = "$name-$version-x86_64-pc-windows-msvc"
+            $archive = Join-Path $tools "$stem.tar.gz"
+            curl.exe --fail --silent --show-error --location --retry 3 --output $archive "https://github.com/EmbarkStudios/$name/releases/download/$version/$stem.tar.gz"
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $archive).Hash -ne $pin.SHA) { throw "Invalid $name archive" }
+            tar.exe -xzf $archive -C $tools
+            if ($LASTEXITCODE -ne 0) { throw "Could not extract $name" }
+            (Join-Path $tools $stem) | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
+      - name: Build and inspect the Windows MSI
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'landesk-msi'
+          python build-support/package.py --platform windows --public-version --sequence 900 --output-root $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $msi = @(Get-ChildItem $output -Recurse -File -Filter 'Oink-*-windows-x64.msi')
+          if ($msi.Count -ne 1) { throw 'Expected one verified MSI' }
+          $stage = Join-Path $env:RUNNER_TEMP 'landesk-win-artifact'
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          $name = 'LAN-Desk-display-trial-windows-x64.msi'
+          $installer = Join-Path $stage $name
+          Copy-Item -LiteralPath $msi[0].FullName -Destination $installer
+          "$((Get-FileHash -LiteralPath $installer).Hash.ToLowerInvariant())  $name" | Set-Content -LiteralPath (Join-Path $stage 'SHA256SUMS') -Encoding ascii
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: LAN-Desk-display-trial-windows-x64
+          path: ${{ runner.temp }}/landesk-win-artifact
           if-no-files-found: error

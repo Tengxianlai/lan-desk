@@ -276,7 +276,9 @@ const notice=['Oink — Oink Is Not only a KVM','Project: https://github.com/oin
   'Matching Oink source and lockfiles accompany each GitHub Release. Exact dependency sources are linked in third-party-licenses.json.',
   'Reviewed Rust MPL-covered sources are available under MPL-2.0 and additionally GPL-3.0-only in this combined work under MPL section 3.3; their notices remain intact. Standalone build tools retain their own licenses.',
   'WiX firewall custom actions and installer UI remain separate MS-RL installer files. Their corresponding source is at the pinned upstream commit linked in the inventory; provide it with release source materials.',
-  'See THIRD_PARTY_LICENSES.md and licenses/ for the complete upstream terms, notices and patent declarations.',''];
+  'See THIRD_PARTY_LICENSES.md and licenses/ for the complete upstream terms, notices and patent declarations.','',
+  "LAN Desk's Windows display handoff code is adapted from https://github.com/Tengxianlai/display-handoff.",
+  'Copyright (c) 2026 Display Handoff contributors (MIT). Full terms: crates/oink-agent/src/display_handoff/LICENSE-DisplayHandoff.',''];
 for (const c of components) {
   notice.push(`${c.name} ${c.version} (${c.selectedLicense})`,...c.copyright,...c.licenseFiles.map(f=>`Full terms: ${f.path}`),'');
 }
