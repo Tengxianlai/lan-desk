@@ -1,54 +1,41 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
-    <img alt="Oink — Oink Is Not only a KVM. Your computers, working as one." src=".github/assets/banner-light.png" width="860">
-  </picture>
-</p>
+# LAN Desk
 
-# Oink — Oink Is Not only a KVM
+[简体中文](README.zh-CN.md)
 
-**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+A desktop app for a Windows PC and a Mac on the same desk. Move the pointer across native displays, drag files between Finder and Explorer, and play Mac audio through headphones attached to Windows.
 
-Oink, short for "Oink Is Not only a KVM", is modern software that builds a peer-to-peer sharing network across multiple Windows and Mac computers. Use the keyboard, mouse and trackpad of any device to control any nearby device, with the same native feel everywhere; play the audio of several devices through the speakers or headphones connected to one of them; share the clipboard and drag and drop between devices; discover devices on the local network automatically; all traffic is encrypted by default.
+**Source preview.** LAN Desk is a modified distribution of [Oink](https://github.com/oinkvm/oink) 0.3.7. It inherits the native input, file dragging, audio, encrypted pairing, and local discovery engines. This repository currently publishes source and checks. A LAN Desk installer and physical two-device verification are pending.
 
-## Install
+## At the desk
 
-Get installers and matching source from [GitHub Releases](https://github.com/oinkvm/oink/releases).
+1. Join a LAN that permits the two computers to reach each other. Open **Add device**, pair, and arrange the screen edges as they sit on your desk.
+2. In **Desk setup**, choose **Set Windows as output**, then **Enable Mac forwarding**. Keep the headphones selected on Windows. Microphone sharing is a separate control.
+3. Drag a small file in each direction. Play a Mac video and check the sound at the Windows headphones. Take the Mac off Wi-Fi, let it rejoin, and check that the paired device comes back online.
 
-Supported operating systems and versions:
+The app uses a peer connection for transfers. Discovery does not require fixed addresses or a mounted share. Some Wi-Fi networks isolate clients even when they show the same network name. If discovery is blocked but the two machines can still communicate, enter the other machine's current address manually.
 
-- **Mac:** Apple silicon (arm64), macOS 14.2+; Intel (x64), macOS 14.2+ (untested)
-- **Windows:** x64, Windows 10 version 1809 (build 17763) or later, or Windows 11. Windows 10 versions before 22H2 are untested. Windows 10 LTSC (such as LTSC 2019 / LTSC 2021) does not include the WebView2 Runtime; install the Microsoft Edge WebView2 Runtime (Evergreen) first: https://developer.microsoft.com/microsoft-edge/webview2/
+## Developing
 
-If SmartScreen says "Windows protected your PC", use **More info → Run anyway** only if offered. UAC may show an unknown publisher.
+The desktop UI uses React and Tauri. The platform engines are Rust plus native components. Use the Node and npm versions in [package.json](package.json) and the Rust toolchain in [rust-toolchain.toml](rust-toolchain.toml).
 
-### Sponsor
+~~~sh
+npm ci
+npm run -w apps/oink typecheck
+npm run -w apps/oink test
+npm run -w apps/oink build
+~~~
 
-If this project helps you, consider sponsoring some of my AI subscription costs. Those tokens help make Oink better.
+The frontend dev server is available via npm run -w apps/oink dev. Native pairing, input hooks, audio capture, and Finder/Explorer dragging require the desktop shell and platform permissions. The initial hardware targets are Apple silicon with macOS 14.2+ and x64 Windows 11. The upstream build tools remain in the source tree; this repository leaves the upstream release and signing workflows disabled.
 
-<a href="https://ko-fi.com/hachiwii"><img alt="Ko-fi" src="https://ko-fi.com/img/githubbutton_sm.svg" height="36"></a>
+## Changes in this derivative
 
-## Contributing
+- Added the desk setup panel and Mac-to-Windows audio shortcuts using the existing device controls.
+- Changed the display name, UI bundle identifier, and default local user data directories.
+- Disabled the upstream update feed and automatic sponsor request. No telemetry endpoint is configured for this repository.
+- Retained the peer transport, native file dragging, and audio engine. Reconnection after a Wi-Fi change is a hardware validation target.
 
-This project does not accept pull requests without context, because there is no one to review the code. Please use [Issues](https://github.com/oinkvm/oink/issues) for all bug reports and feature requests. When you report a problem, please include your device environment, diagnostic data, steps to reproduce and your AI-assisted investigation's conclusions. Using Oink in real environments and sending feedback is the biggest contribution to this project.
+To try the inherited features while the derivative installer is pending, use the separate [upstream 0.3.7 release](https://github.com/oinkvm/oink/releases/tag/v0.3.7). Use one cross-device keyboard/mouse sharing application at a time during testing.
 
-## FAQ
+## Licensing and provenance
 
-**Is Oink based on, or compatible with, Deskflow?**\
-No. Oink is a project started completely from scratch. It uses its own peer-to-peer (not client–server) protocol and is not compatible with other software KVMs.
-
-**Do I have to designate one device as the controller?**\
-No. Oink uses a peer-to-peer design: the keyboard and mouse connected to any device can control the other devices.
-
-**Can I share trackpad gestures?**\
-Yes, but trackpads on Windows have not been tested.
-
-**Does it support clipboard sharing and drag and drop across operating systems?**\
-Yes. The clipboard is synced across devices automatically, and you can drag text, images and files directly from one device to another — even straight into apps such as Chrome.
-
-**Do I need to buy a license for personal or commercial use?**\
-No. Oink is free software released under GPL-3.0-only with additional terms, so you can use it for any personal or commercial purpose without asking for any further license. If you distribute Oink or a modified version of it, you must provide the complete source code under the same license, keep the original author attribution and license notices, and mark your changes; under the additional terms you also may not use the Oink name to promote derived products. Modifying Oink only for your own use, without distributing it, carries none of these obligations.
-
-## License
-
-This project is licensed under [GPL-3.0-only](LICENSE) with [additional terms](LICENSE-ADDITIONAL-TERMS.md).
+Original work: Oink by Hachiwii and its contributors. LAN Desk is independently maintained and has been modified from upstream commit `3e663a654b328193cef072972d4f26e32846cd09`. Original attribution is retained in [NOTICE](NOTICE). The derivative is distributed under [GPL-3.0-only](LICENSE) with [additional terms](LICENSE-ADDITIONAL-TERMS.md). Dependencies retain their [third-party licenses](THIRD_PARTY_LICENSES.md).

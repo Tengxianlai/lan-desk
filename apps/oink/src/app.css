@@ -800,3 +800,7 @@ body:has(.oink-app:is([data-view="main"], [data-view="panel"])) { background: tr
 .boot:is([data-tone="missing"],[data-tone="exited"]) .ok-empty__media { background: var(--ok-danger-soft); color: var(--ok-danger-text); }
 .boot:is([data-tone="rdp"],[data-tone="session"]) .ok-empty__media { background: var(--ok-info-soft); color: var(--ok-info-text); }
 .boot[data-tone="waiting"] .ok-empty__media { background: var(--ok-accent-soft); color: var(--ok-accent); }
+.lan-desk-brand { white-space: nowrap; font-weight: 650; }
+.lan-desk-setup { display: grid; gap: 14px; margin: 0; padding-inline-start: 1.25rem; }
+.lan-desk-setup p { margin-block: 4px 0; }
+.lan-desk-setup__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }

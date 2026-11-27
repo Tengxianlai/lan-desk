@@ -412,7 +412,7 @@ pub fn run() {
             crate::native_menu::shell_set_language
         ])
         .setup(|app| {
-            app.manage(crate::sponsor::SponsorList::start());
+            app.manage(crate::sponsor::SponsorList::start(false));
             #[cfg(target_os = "macos")]
             {
                 crate::native_menu::install(app.handle(), oink_agent::config::UiLanguage::Auto)?;

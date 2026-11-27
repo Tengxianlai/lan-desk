@@ -170,22 +170,7 @@ export const DesktopWindow = forwardRef<HTMLDivElement, DesktopWindowProps>(func
       {cover}
     </div>);
 });
-function Lockup() {
-    return (<svg className="win__lockup" viewBox="0 0 226 80" role="img" aria-label="Oink">
-      <g transform="translate(8 9.5)">
-        <path className="brand-tail" d="M20.5 32C20.5 46 31 54.5 45 54.5A9.5 9.5 0 1 0 36.3 41.2" fill="none" strokeWidth="5.5" strokeLinecap="round"/>
-        <path className="win__lockup-ink" d="M9 6V39L33.5 29.5Q23.5 15.5 9 6Z" strokeWidth="5" strokeLinejoin="round"/>
-      </g>
-      <g className="win__lockup-word" transform="translate(88 17) scale(0.72)" fill="none" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="32" cy="32" r="26.5"/>
-        <path d="M79.5 25.5V58.5"/>
-        <circle className="win__lockup-dot" cx="79.5" cy="7" r="6.8"/>
-        <path d="M102.5 25.5V58.5M102.5 38.5a13 13 0 0 1 26 0V58.5"/>
-        <path d="M151.5 5.5V58.5M151.5 44L172 25.5M159.5 37.5L174.5 58.5"/>
-      </g>
-    </svg>);
-}
-interface BarProps {
+function Lockup() { return <span className="lan-desk-brand">LAN Desk</span>; }interface BarProps {
     state: WindowState;
     onMinimize: () => void;
     onToggleMaximize: () => void;

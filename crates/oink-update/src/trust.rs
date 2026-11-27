@@ -199,11 +199,13 @@ pub fn health_ready(ready: bool) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn sources_are_ordered_https_origins() {
-        assert_eq!(
-            configured_sources(CONFIG).unwrap()[0],
-            "https://updates.oink.hachiwii.com"
-        );
+    fn derivative_build_has_no_upstream_update_feed() {
+        assert!(matches!(configured_sources(CONFIG), Err(Error::NotConfigured)));
+        assert!(matches!(mac_configured(CONFIG), Err(Error::NotConfigured)));
+        assert!(matches!(windows_configured(CONFIG), Err(Error::NotConfigured)));
+    }
+    #[test]
+    fn configured_sources_must_be_ordered_https_origins() {
         let mut config: serde_json::Value = serde_json::from_slice(CONFIG).unwrap();
         for bad in [
             serde_json::json!([]),

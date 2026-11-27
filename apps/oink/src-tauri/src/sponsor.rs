@@ -66,7 +66,11 @@ pub(crate) struct SponsorList(watch::Receiver<Option<Option<Vec<SponsorItem>>>>)
 
 impl SponsorList {
     #[cfg(any(target_os = "macos", windows))]
-    pub(crate) fn start() -> Self {
+    pub(crate) fn start(enabled: bool) -> Self {
+        if !enabled {
+            let (_, result) = watch::channel(Some(Some(Vec::new())));
+            return Self(result);
+        }
         // Outer Option distinguishes pending from failure. Recreated windows share
         // the same startup request and in-memory result; nothing is saved to disk.
         let (complete, result) = watch::channel(None);
