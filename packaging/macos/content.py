@@ -4,6 +4,7 @@ import plistlib
 import re
 import subprocess
 from signing import private_run, verify_signature
+from identity import macos_update_trust
 from provenance import digest, verify_no_builder_paths
 from report_manifest import image_identity
 from localizations import verify_localizations
@@ -97,10 +98,10 @@ def verify_app(app, identity, architecture='arm64'):
         raise RuntimeError('Mac UI bundle identity or deployment target mismatch')
     extension = app / 'Contents/PlugIns' / mac['file_provider_bundle']
     ext_info = plistlib.loads((extension / 'Contents/Info.plist').read_bytes())
-    if (ext_info['CFBundleIdentifier'] != mac['file_provider_id']
-            or ext_info[mac['app_group_key']] != group
-            or ext_info['NSExtension']['NSExtensionFileProviderDocumentGroup'] != group
-            or ext_info['LSMinimumSystemVersion'] != '14.2'):
+    if (ext_info.get('CFBundleIdentifier') != mac['file_provider_id']
+            or ext_info.get(mac['app_group_key']) != group
+            or ext_info.get('NSExtension', {}).get('NSExtensionFileProviderDocumentGroup') != group
+            or ext_info.get('LSMinimumSystemVersion') != '14.2'):
         raise RuntimeError('File Provider identity or deployment target mismatch')
     finder = app / 'Contents/PlugIns/OinkFinderSync.appex'
     finder_info = plistlib.loads((finder / 'Contents/Info.plist').read_bytes())
@@ -151,7 +152,8 @@ def verify_app(app, identity, architecture='arm64'):
         verify_component_groups(role, entitlements, group)
     metadata = json.loads((app / 'Contents/Resources' / identity['metadata_file']).read_text())
     from provenance import ROOT
-    trust = json.loads((ROOT / 'packaging/update-trust.json').read_bytes())['mac']
+    configured_trust = json.loads((ROOT / 'packaging/update-trust.json').read_bytes())['mac']
+    trust = macos_update_trust(identity, configured_trust)
     expected_policy = 'feed-v2' if trust['enabled'] else 'manual-only'
     if (metadata['update_policy'] != expected_policy or len(metadata['source_tree_sha256']) != 64 or
             info.get('SUPublicEDKey') != trust['public_key'] or

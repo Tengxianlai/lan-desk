@@ -15,7 +15,7 @@ import tempfile
 import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-support'))
 from provenance import verify, digest
-from identity import IDENTITY, MACOS_RELEASE_TEAM, macos_release_identity
+from identity import IDENTITY, MACOS_RELEASE_TEAM, macos_release_identity, macos_update_trust
 import package_notes
 from payload import copy_notices
 from report_manifest import write_manifest, image_identity
@@ -96,12 +96,14 @@ def main():
         a.version = release_version(a.version, a.source_commit, a.build)
     except ValueError as error:
         p.error(str(error))
-    trust = json.loads((ROOT / 'packaging/update-trust.json').read_text())
-    if I is not IDENTITY and (trust['mac']['enabled'] or trust['mac']['public_key']):
-        p.error('LAN Desk packages require independent update configuration or manual updates')
-    if trust['mac']['enabled'] and not trust['mac']['public_key']:
+    configured_trust = json.loads((ROOT / 'packaging/update-trust.json').read_text())['mac']
+    try:
+        trust = macos_update_trust(I, configured_trust)
+    except ValueError as error:
+        p.error(str(error))
+    if trust['enabled'] and not trust['public_key']:
         p.error('enabled Mac updates require the compiled Mac update public key')
-    a.update_public_key = trust['mac']['public_key']
+    a.update_public_key = trust['public_key']
     a.identity = select_identity(a.team, a.signing_fingerprint)
     provenance = verify(a.binaries, a.source_tree_sha256, a.version, ('aarch64-apple-darwin' if a.arch == 'arm64' else 'x86_64-apple-darwin'), a.build, a.source_commit)
     expected_identity = None if I is IDENTITY else {'bundle': I['bundle_id'], 'team': a.team}
@@ -289,7 +291,7 @@ def main():
         record = dict(schema=1, product=I['name'], version=a.version, source_commit=a.source_commit, build=a.build, provenance='source-tree', source_tree_sha256=a.source_tree_sha256,
                       architecture=a.arch, minimum_os=I['macos_minimum'], protocol_baseline=1,
                       signing='developer-id', notarization='see detached release record',
-                      update_policy='feed-v2' if trust['mac']['enabled'] else 'manual-only')
+                      update_policy='feed-v2' if trust['enabled'] else 'manual-only')
         if I is not IDENTITY:
             record['bundle_id'] = I['bundle_id']
         # The v1 appcast ZIP below is signed with the same key for <=0.3.5 clients.

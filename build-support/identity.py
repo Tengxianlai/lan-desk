@@ -36,6 +36,16 @@ def macos_release_identity(team=None):
     }
 
 
+def macos_update_trust(identity, configured):
+    if identity['bundle_id'] == IDENTITY['bundle_id']:
+        return configured
+    if configured['enabled']:
+        raise ValueError('LAN Desk automatic updates require its own update configuration')
+    # The disabled upstream feed also contains a legacy Sparkle public key.
+    # The fork uses manual updates and does not put that key into its app.
+    return {**configured, 'public_key': None}
+
+
 def encode_build(version, sequence):
     """A build encodes the major.minor.patch it packages plus its sequence n of that version."""
     match = CORE_VERSION.fullmatch(version) if isinstance(version, str) else None

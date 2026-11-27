@@ -12,7 +12,7 @@ SPEC = importlib.util.spec_from_file_location('macos_content', ROOT / 'packaging
 C = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(C)
 from localizations import DECLARATIONS, STRINGS, write_localizations
-from identity import IDENTITY, macos_release_identity
+from identity import IDENTITY, macos_release_identity, macos_update_trust
 
 
 class MacProductNames(unittest.TestCase):
@@ -46,6 +46,14 @@ class MacProductNames(unittest.TestCase):
         self.assertIs(macos_release_identity(), IDENTITY)
         with self.assertRaises(ValueError):
             macos_release_identity('WRONG TEAM')
+
+    def test_fork_does_not_bundle_the_disabled_upstream_feed_key(self):
+        fork = macos_release_identity('LANDESK999')
+        upstream = {'enabled': False, 'public_key': 'legacy-upstream-public-key'}
+        self.assertIs(macos_update_trust(IDENTITY, upstream), upstream)
+        self.assertEqual(macos_update_trust(fork, upstream), {'enabled': False, 'public_key': None})
+        with self.assertRaisesRegex(ValueError, 'own update configuration'):
+            macos_update_trust(fork, {**upstream, 'enabled': True})
 
     def test_both_localized_names_cannot_override_product(self):
         with tempfile.TemporaryDirectory() as tmp:

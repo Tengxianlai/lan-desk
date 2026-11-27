@@ -63,6 +63,11 @@ class MacManifestRoles(unittest.TestCase):
                         NSExtension={'NSExtensionPointIdentifier': 'com.apple.FinderSync'},
                         **macos_version_fields(version, BUILD))
             info[self.mac['app_group_key']] = self.group
+            if bundle == self.extension:
+                info['NSExtension'] = {
+                    'NSExtensionPointIdentifier': 'com.apple.fileprovider-nonui',
+                    'NSExtensionFileProviderDocumentGroup': self.group,
+                }
             (bundle / 'Contents').mkdir(parents=True, exist_ok=True)
             (bundle / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
         resource = self.app / 'Contents/Resources'; resource.mkdir()
@@ -110,6 +115,14 @@ class MacManifestRoles(unittest.TestCase):
     def test_finder_and_paste_cannot_impersonate_ui_and_file_provider(self):
         self.set_report(['backend', 'agent', 'finder_sync', 'paste_helper'])
         with self.assertRaisesRegex(RuntimeError, 'crash report manifest'):
+            self.check()
+
+    def test_file_provider_requires_its_teams_document_group(self):
+        plist = self.extension / 'Contents/Info.plist'
+        info = plistlib.loads(plist.read_bytes())
+        info['NSExtension']['NSExtensionFileProviderDocumentGroup'] = 'other-team.files'
+        plist.write_bytes(plistlib.dumps(info))
+        with self.assertRaisesRegex(RuntimeError, 'File Provider identity'):
             self.check()
 
     def test_additional_components_need_valid_linked_identity(self):

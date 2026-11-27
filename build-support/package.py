@@ -12,7 +12,7 @@ import platform
 import subprocess
 import sys
 from provenance import ROOT, source_inventory, source_tree_sha256
-from identity import IDENTITY, MACOS_RELEASE_TEAM, macos_release_identity
+from identity import IDENTITY, MACOS_RELEASE_TEAM, macos_release_identity, macos_update_trust
 from versioning import local_source_commit, package_build, release_version
 import package_notes
 
@@ -55,6 +55,9 @@ def main():
     macos = a.platform == 'macos'
     try:
         mac_identity = macos_release_identity(a.macos_team_id or environment.get(MACOS_RELEASE_TEAM)) if macos else None
+        if macos:
+            configured = json.loads((ROOT / 'packaging/update-trust.json').read_text())['mac']
+            macos_update_trust(mac_identity, configured)
     except ValueError as error:
         p.error(str(error))
     if a.macos_team_id:
