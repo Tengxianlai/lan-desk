@@ -70,7 +70,7 @@ jobs:
         run: |
           cargo check --locked -p oink-ui --features custom-protocol -p oink-agent
           cargo test --locked -p oink-agent --lib microphone_plugin::macos
-          python3 packaging/macos/check.py
+          python3 packaging/macos/check.py --test
           tree=$(python3 build-support/provenance.py)
           bash apps/audio-plugin/build.sh "$RUNNER_TEMP/landesk-audio" "$tree"
   macos-display-trial:

@@ -20,8 +20,15 @@ import Foundation
         }
         let home = URL(fileURLWithPath: "/synthetic-home")
         let paths = uninstallLocations(home: home)
-        precondition(paths.contains(home.appendingPathComponent("Library/Application Support/Oink")))
-        precondition(paths.contains(home.appendingPathComponent("Library/WebKit/com.hachiwii.oink.ui")))
+        let isLANDesk = providerDisplayName == "LAN Desk"
+        let hostID = isLANDesk ? "io.github.tengxianlai.landesk" : "com.hachiwii.oink"
+        let support = isLANDesk ? "LAN Desk" : "Oink"
+        precondition(paths.contains(home.appendingPathComponent("Library/Application Support/\(support)")))
+        precondition(paths.contains(home.appendingPathComponent("Library/WebKit/\(hostID).ui")))
+        if isLANDesk {
+            precondition(!paths.contains(home.appendingPathComponent("Library/Application Support/Oink")))
+            precondition(!paths.contains(home.appendingPathComponent("Library/WebKit/com.hachiwii.oink.ui")))
+        }
         precondition(paths.allSatisfy { $0.path.hasPrefix(home.path + "/Library/") && !$0.path.contains("Across") })
         precondition(!paths.contains { $0.path.contains("CloudStorage") })
         precondition(!paths.contains { $0.path.contains("/Containers/") })
@@ -97,7 +104,7 @@ import Foundation
         let globalPreferences = ownHome.appendingPathComponent("Library/Preferences/.GlobalPreferences.plist")
         try write(systemPreferences)
         try write(globalPreferences)
-        let productPreferences = ownHome.appendingPathComponent("Library/Preferences/com.hachiwii.oink.fileprovider.plist")
+        let productPreferences = ownHome.appendingPathComponent("Library/Preferences/\(hostID).fileprovider.plist")
         try write(productPreferences)
         try clearSandboxContents(at: ownHome)
         precondition(fm.fileExists(atPath: systemPreferences.path) && fm.fileExists(atPath: globalPreferences.path))
