@@ -1842,9 +1842,7 @@ pub struct SubscriptionId(pub u64);
 /// 界面调用服务进程的接口。实现必须线程安全；命令可能阻塞（例如 `connect_by_ip` 等待网络），
 /// 界面在后台线程调用。
 pub trait AgentApi: Send + Sync {
-    fn display_handoff(&self, _command: crate::display_handoff::Command) -> ApiResult<crate::display_handoff::Status> {
-        Err(ApiError::Unavailable { message: "Display handoff is unavailable".into() })
-    }
+    fn display_handoff(&self, command: crate::display_handoff::Command) -> ApiResult<crate::display_handoff::Status>;
 
     fn auto_unlock_status(&self) -> ApiResult<crate::auto_unlock::Status> {
         Err(ApiError::Unavailable {

@@ -427,6 +427,10 @@ impl RemoteApi {
 }
 
 impl AgentApi for RemoteApi {
+    fn display_handoff(&self, command: crate::display_handoff::Command) -> ApiResult<crate::display_handoff::Status> {
+        self.call(Request::DisplayHandoff(command))
+    }
+
     fn auto_unlock_status(&self) -> ApiResult<crate::auto_unlock::Status> {
         self.call(Request::AutoUnlockStatus)
     }

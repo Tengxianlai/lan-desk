@@ -818,6 +818,38 @@ mod lifecycle_tests {
         assert!(!endpoint.exists());
     }
 
+    #[cfg(debug_assertions)]
+    #[test]
+    fn desktop_dispatch_reads_display_handoff_status_over_ipc() {
+        use crate::api::{self, AgentApi, Reply, Request};
+        use crate::display_handoff::Command;
+
+        let dir = tempfile::tempdir().unwrap();
+        let host = AgentHost::start_with_fake_platform(
+            NodeOptions {
+                net: oink_test_support::network_config(dir.path().into(), "display-handoff-ipc", 0),
+                input: Arc::new(oink_test_support::input::FakeInput::new()),
+                displays: vec![],
+                display_backend: None,
+                clipboard: None,
+                mode_switch_in_callback: true,
+                capture_reports_key_repeat: true,
+                cursor_trail: false,
+            },
+            true,
+        )
+        .unwrap();
+        let remote = crate::remote::RemoteApi::new(dir.path());
+        let desktop_api: &dyn AgentApi = &remote;
+        let expected = host.api().display_handoff(Command::Status).unwrap();
+        let reply = api::dispatch(desktop_api, Request::DisplayHandoff(Command::Status)).unwrap();
+        let Reply::DisplayHandoff(actual) = reply else {
+            panic!("display handoff status did not come back over IPC");
+        };
+        assert_eq!(actual, expected);
+        host.shutdown();
+    }
+
     fn embedded_network_config(directory: &std::path::Path) -> oink_network::NetworkConfig {
         // Keep the shared process-lifetime lease through startup and the final
         // rebind assertions. Probing/dropping a free pair alone can steal a
