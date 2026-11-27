@@ -613,7 +613,8 @@ impl Owner {
         self.publish_facts()
     }
     pub(crate) fn device_control(&mut self, peer: DeviceId, message: Message) -> ApiResult<()> {
-        if !(0x0d23..=0x0d32).contains(&message.type_id()) && message.type_id() != 0x0110 {
+        let handoff = matches!(&message, Message::DisplayHandoffRequest(_) | Message::DisplayHandoffResult(_));
+        if !handoff && !(0x0d23..=0x0d30).contains(&message.type_id()) && message.type_id() != 0x0110 {
             return Err(invalid("invalid device control message"));
         }
         let id = self
@@ -652,7 +653,7 @@ impl Owner {
         {
             return Err(invalid("arrangement capability was not negotiated"));
         }
-        if matches!(message, Message::DisplayHandoffRequest(_) | Message::DisplayHandoffResult(_))
+        if handoff
             && !self.links.links().by_peer(peer).is_some_and(|link| {
                 link.link == id
                     && link.path == oink_network::link::LinkPath::Direct

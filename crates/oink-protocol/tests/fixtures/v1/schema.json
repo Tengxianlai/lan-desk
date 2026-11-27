@@ -57,6 +57,7 @@
     "oink.input.keymap-none/1",
     "oink.pointer.entry-protection/1",
     "oink.power/1",
+    "landesk.display-handoff/1",
     "oink.cloud-file-links/1",
     "oink.input.lock-remote-windows/1",
     "oink.auto-unlock.sync/1"
@@ -11771,6 +11772,90 @@
     },
     {
       "capabilities": [
+        "oink.group/1",
+        "landesk.display-handoff/1"
+      ],
+      "id": 23040,
+      "name": "DisplayHandoffRequest",
+      "pause": "Suspend",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 2,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": {
+        "fields": [
+          {
+            "absence": "required",
+            "key": 1,
+            "name": "transaction",
+            "shape": "u64"
+          },
+          {
+            "absence": "required",
+            "key": 2,
+            "name": "step",
+            "shape": "u8"
+          },
+          {
+            "absence": "required",
+            "key": 3,
+            "name": "windows_input",
+            "shape": "u8"
+          },
+          {
+            "absence": "required",
+            "key": 4,
+            "name": "mac_input",
+            "shape": "u8"
+          }
+        ],
+        "name": "DisplayHandoffRequest"
+      }
+    },
+    {
+      "capabilities": [
+        "oink.group/1",
+        "landesk.display-handoff/1"
+      ],
+      "id": 23041,
+      "name": "DisplayHandoffResult",
+      "pause": "Suspend",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 2,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": {
+        "fields": [
+          {
+            "absence": "required",
+            "key": 1,
+            "name": "transaction",
+            "shape": "u64"
+          },
+          {
+            "absence": "required",
+            "key": 2,
+            "name": "step",
+            "shape": "u8"
+          },
+          {
+            "absence": "required",
+            "key": 3,
+            "name": "code",
+            "shape": "u8"
+          }
+        ],
+        "name": "DisplayHandoffResult"
+      }
+    },
+    {
+      "capabilities": [
         "oink.layout.projection/1",
         "oink.layout.preview/1"
       ],
@@ -13867,6 +13952,58 @@
         }
       ],
       "name": "ControlPowerState"
+    },
+    {
+      "fields": [
+        {
+          "absence": "required",
+          "key": 1,
+          "name": "transaction",
+          "shape": "u64"
+        },
+        {
+          "absence": "required",
+          "key": 2,
+          "name": "step",
+          "shape": "u8"
+        },
+        {
+          "absence": "required",
+          "key": 3,
+          "name": "windows_input",
+          "shape": "u8"
+        },
+        {
+          "absence": "required",
+          "key": 4,
+          "name": "mac_input",
+          "shape": "u8"
+        }
+      ],
+      "name": "DisplayHandoffRequest"
+    },
+    {
+      "fields": [
+        {
+          "absence": "required",
+          "key": 1,
+          "name": "transaction",
+          "shape": "u64"
+        },
+        {
+          "absence": "required",
+          "key": 2,
+          "name": "step",
+          "shape": "u8"
+        },
+        {
+          "absence": "required",
+          "key": 3,
+          "name": "code",
+          "shape": "u8"
+        }
+      ],
+      "name": "DisplayHandoffResult"
     },
     {
       "fields": [
