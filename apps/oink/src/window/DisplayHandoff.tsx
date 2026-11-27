@@ -132,7 +132,7 @@ export function DisplayHandoff({ active, devices }: { active: boolean; devices: 
                                 peer: selected,
                                 windows_input: windowsCode,
                                 mac_input: macCode,
-                                mac_display: macSide && display.trim() ? display.trim() : null,
+                                mac_display: display.trim() || null,
                             });
                         }}>
                             <p>{macSide
@@ -152,9 +152,9 @@ export function DisplayHandoff({ active, devices }: { active: boolean; devices: 
                                     <input required type="number" min="1" max="255" value={macInput} onChange={event => setMacInput(event.target.value)} />
                                 </label>
                             </div>
-                            {macSide && <label>{text('共享显示器的 System UUID（可选）', 'Shared monitor System UUID (optional)')}
+                            <label>{text('共享显示器在 Mac 上的 System UUID（可选）', 'Shared monitor System UUID on Mac (optional)')}
                                 <input value={display} maxLength={36} spellCheck={false} onChange={event => setDisplay(event.target.value)} />
-                            </label>}
+                            </label>
                             <Button type="submit" size="sm" disabled={pending || !valid}>
                                 {text('保存切屏设置', 'Save display setup')}
                             </Button>

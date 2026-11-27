@@ -335,6 +335,20 @@ impl Owner {
             .screens
             .retain(|screen| self.state.roster().contains(screen.id.device));
         let layout = Arc::new(layout);
+        #[cfg(windows)]
+        let suppressed_handoff_screen = self
+            .display_handoff_routing
+            .as_ref()
+            .and_then(|handoff| handoff.suppressed_screen(&self.displays, &self.facts));
+        #[cfg(not(windows))]
+        let suppressed_handoff_screen: Option<oink_display::layout::ScreenId> = None;
+        let routing_layout = if let Some(screen) = &suppressed_handoff_screen {
+            let mut projected = (*layout).clone();
+            projected.screens.retain(|placement| placement.id != *screen);
+            Arc::new(projected)
+        } else {
+            layout.clone()
+        };
         let mut owners = BTreeMap::new();
         for (device, facts) in std::iter::once((self.identity.id(), self.local.value()))
             .chain(self.facts.iter().map(|(d, f)| (*d, f.as_ref())))
@@ -353,7 +367,7 @@ impl Owner {
             .as_ref()
             .is_some_and(|p| p.reason() == Ok(dto::PauseReason::Emergency));
         let members = self.state.roster().members().map(|m| m.device).collect::<Vec<_>>();
-        let devices = if paused {
+        let mut devices = if paused {
             BTreeSet::new()
         } else {
             members
@@ -377,18 +391,31 @@ impl Owner {
                 })
                 .collect()
         };
+        if let Some(screen) = &suppressed_handoff_screen
+            && !routing_layout
+                .screens
+                .iter()
+                .any(|placement| placement.id.device == screen.device)
+        {
+            // No real target remains on this peer. Revoke input focus on it
+            // without touching membership, audio or the authenticated link.
+            devices.remove(&screen.device);
+        }
         let version = register.version().map_err(internal)?;
         let router = RouterLayout {
             group: self.state.roster().anchor().group,
             version: version.clone(),
-            layout: layout.clone(),
+            layout: routing_layout.clone(),
             owners: owners.clone(),
-            topology: TopologyLayout::from_effective(&layout.effective(&owners), |d| devices.contains(d)),
+            topology: TopologyLayout::from_effective(&routing_layout.effective(&owners), |d| devices.contains(d)),
             devices,
         };
-        let pause_changed = {
+        let (pause_changed, handoff_changed) = {
             let previous = self.shared.applied.load();
-            previous.paused != paused || previous.emergency != emergency
+            (
+                previous.paused != paused || previous.emergency != emergency,
+                previous.suppressed_handoff_screen != suppressed_handoff_screen,
+            )
         };
         self.shared.router.publish(router.clone());
         // Retained owner preferences describe offline drawing only. The router
@@ -412,6 +439,7 @@ impl Owner {
             device_order: self.state.device_order().map_err(internal)?,
             members: members.clone(),
             layout: layout.clone(),
+            suppressed_handoff_screen,
             owners: drawing_owners.clone(),
             layout_source: value.source().map_err(internal)?,
             version: version.clone(),
@@ -491,8 +519,19 @@ impl Owner {
                 items: vec![Item::Pause],
             });
         }
+        if handoff_changed {
+            self.shared.emit(ConfigChange::State {
+                items: vec![Item::Layout],
+            });
+        }
         self.shared.emit(ConfigChange::Members);
         Ok(())
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn refresh_display_handoff_routing(&mut self) {
+        self.display_handoff_routing = crate::display_handoff::Routing::load(&self.data_dir);
+        let _ = self.publish();
     }
     /// Keep public observations current without rebuilding configuration for a
     /// peer's periodic RTT/loss/sequence update. Those fields are not consumed by

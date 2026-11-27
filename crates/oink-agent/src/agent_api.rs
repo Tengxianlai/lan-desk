@@ -660,6 +660,21 @@ pub(crate) fn display_fact(f: &dto::DisplayFact) -> Option<oink_foundation::disp
 }
 
 pub(crate) fn geometry(node: &Node, layout: &dl::Layout) -> LayoutGeometry {
+    let projected;
+    let layout = if let Some(screen) = node
+        .link_config()
+        .ok()
+        .and_then(|config| config.applied().suppressed_handoff_screen.clone())
+    {
+        projected = {
+            let mut projection = layout.clone();
+            projection.screens.retain(|placement| placement.id != screen);
+            projection
+        };
+        &projected
+    } else {
+        layout
+    };
     let os: std::collections::HashMap<DeviceId, String> = node
         .known_facts()
         .into_iter()

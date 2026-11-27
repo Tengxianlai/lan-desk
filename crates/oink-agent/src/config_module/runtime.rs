@@ -266,6 +266,8 @@ pub(super) struct Owner {
     held_config_states: Option<Vec<(LinkId, dto::GroupState)>>,
     last_state: Instant,
     displays: Vec<DisplayInfo>,
+    #[cfg(windows)]
+    pub(super) display_handoff_routing: Option<crate::display_handoff::Routing>,
     displays_observed: bool,
     #[cfg(windows)]
     pub(super) require_console_displays: bool,
@@ -427,6 +429,7 @@ impl Owner {
             device_order: state.device_order().map_err(|e| fail(&e))?,
             members: state.roster().members().map(|m| m.device).collect(),
             layout: layout.clone(),
+            suppressed_handoff_screen: None,
             owners: owners.clone(),
             layout_source: value.source().map_err(|e| fail(&e))?,
             version: version.clone(),
@@ -513,6 +516,8 @@ impl Owner {
             pointer_shortcuts_pending: true,
             needs_apply: false,
             stored,
+            #[cfg(windows)]
+            display_handoff_routing: crate::display_handoff::Routing::load(&deps.data_dir),
             data_dir: deps.data_dir,
             identity: deps.identity,
             links: deps.links,

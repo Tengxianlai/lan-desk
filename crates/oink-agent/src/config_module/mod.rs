@@ -81,6 +81,7 @@ pub struct AppliedState {
     pub device_order: BTreeMap<DeviceId, i64>,
     pub members: Vec<DeviceId>,
     pub layout: Arc<Layout>,
+    pub(crate) suppressed_handoff_screen: Option<oink_display::layout::ScreenId>,
     /// Drawing preferences include retained offline owners; routing uses RouterLayout.
     pub owners: Arc<BTreeMap<DeviceId, OwnerLayoutPreferences>>,
     pub layout_source: dto::LayoutSource,
@@ -390,6 +391,10 @@ impl ConfigModule {
         self.send(move |owner| {
             let _ = owner.displays_changed(displays);
         });
+    }
+    #[cfg(windows)]
+    pub(crate) fn refresh_display_handoff_routing(&self) {
+        self.send(|owner| owner.refresh_display_handoff_routing());
     }
     pub fn edit_layout(&self, edit: Box<dyn FnOnce(&mut Layout) + Send>, source: dto::LayoutSource) -> ApiResult<()> {
         self.call(move |owner| owner.edit_layout(edit, source))

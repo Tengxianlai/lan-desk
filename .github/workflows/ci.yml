@@ -150,7 +150,7 @@ jobs:
         shell: pwsh
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'landesk-msi'
-          python build-support/package.py --platform windows --public-version --sequence 902 --output-root $output
+          python build-support/package.py --platform windows --public-version --sequence 903 --output-root $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $msi = @(Get-ChildItem $output -Recurse -File -Filter 'Oink-*-windows-x64.msi')
           if ($msi.Count -ne 1) { throw 'Expected one verified MSI' }
